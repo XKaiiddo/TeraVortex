@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="en" data-theme="night">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TeraVortex — TeraBox link resolver, streamer & API</title>
+  <meta name="description" content="Resolve any TeraBox share link — every mirror domain, single files and folders — into metadata, an HLS stream and a direct download when the backend allows it. Ships with a JSON API and a self-hostable UI." />
+  <meta name="theme-color" content="#0f172a" />
+  <meta property="og:title" content="TeraVortex" />
+  <meta property="og:description" content="TeraBox share links → metadata, stream, download. One API, every domain." />
+  <meta property="og:type" content="website" />
+
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@5" rel="stylesheet" type="text/css" />
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@5/themes.css" rel="stylesheet" type="text/css" />
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <style type="text/tailwindcss">
+    @theme {
+      --font-sans: "Lexend", ui-sans-serif, system-ui, sans-serif;
+    }
+  </style>
+</head>
+
+<body class="font-sans bg-base-200 text-base-content antialiased">
+
+  <!-- ───────────────────────── nav ───────────────────────── -->
+  <header class="sticky top-0 z-50 border-b border-base-300 bg-base-100">
+    <div class="navbar mx-auto max-w-7xl px-4">
+      <div class="navbar-start">
+        <a href="#top" class="btn btn-ghost gap-2 px-2 text-lg font-semibold normal-case">
+          <span class="grid size-8 place-items-center rounded-lg bg-primary text-primary-content">
+            <i data-lucide="orbit" class="size-5"></i>
+          </span>
+          TeraVortex
+        </a>
+      </div>
+      <div class="navbar-center hidden lg:flex">
+        <ul class="menu menu-horizontal gap-1 px-1 text-sm">
+          <li><a href="#resolve">Resolve</a></li>
+          <li><a href="#features">Features</a></li>
+          <li><a href="#api">API</a></li>
+          <li><a href="#deploy">Deploy</a></li>
+          <li><a href="#legal">Disclaimer</a></li>
+        </ul>
+      </div>
+      <div class="navbar-end gap-2">
+        <a class="btn btn-ghost btn-sm gap-2" href="https://github.com/XKaiiddo/TeraVortex" target="_blank" rel="noreferrer">
+          <i data-lucide="git-branch" class="size-4"></i><span class="hidden sm:inline">GitHub</span>
+        </a>
+        <a class="btn btn-primary btn-sm gap-2" href="#api">
+          <i data-lucide="braces" class="size-4"></i><span class="hidden sm:inline">API docs</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+
+    <!-- ───────────────────────── hero + resolver ───────────────────────── -->
+    <section id="resolve" class="relative overflow-hidden">
+      <div class="pointer-events-none absolute -left-32 -top-32 size-96 rounded-full bg-primary/20 blur-3xl"></div>
+      <div class="pointer-events-none absolute -right-24 top-24 size-80 rounded-full bg-secondary/20 blur-3xl"></div>
+
+      <div class="relative mx-auto max-w-5xl px-4 pb-14 pt-16 text-center sm:pt-24">
+        <div class="badge badge-primary badge-outline badge-sm mb-5 gap-1">
+          <i data-lucide="sparkles" class="size-3"></i> every terabox mirror, one endpoint
+        </div>
+
+        <h1 class="text-4xl font-bold leading-tight tracking-tight sm:text-6xl">
+          TeraBox links in.<br class="hidden sm:block" />
+          <span class="text-primary">Stream and JSON out.</span>
+        </h1>
+
+        <p class="mx-auto mt-5 max-w-2xl text-base text-base-content/70 sm:text-lg">
+          Paste a share link. TeraVortex resolves the author, file name, size, duration,
+          thumbnails, a playable HLS stream and — when the session allows it — a direct
+          download URL. Files and folders, every known domain.
+        </p>
+
+        <!-- resolver card -->
+        <form id="resolve-form" class="card mx-auto mt-10 w-full max-w-3xl border border-base-300 bg-base-100 shadow-2xl">
+          <div class="card-body gap-4 text-left">
+            <label class="label pb-0" for="link">
+              <span class="label-text font-medium">Share link</span>
+              <span class="label-text-alt text-base-content/50">/s/… · ?surl=… · bare token</span>
+            </label>
+
+            <div class="join w-full">
+              <span class="join-item hidden items-center border border-base-300 bg-base-200 px-3 sm:flex">
+                <i data-lucide="link" class="size-4 text-base-content/60"></i>
+              </span>
+              <input id="link" name="link" type="text" autocomplete="off" spellcheck="false"
+                     class="input input-bordered join-item w-full flex-1 font-mono text-sm"
+                     placeholder="https://terabox.com/s/1CSGgK4fZaKbblLziT5qQeA" />
+              <button id="resolve-btn" type="submit" class="btn btn-primary join-item gap-2">
+                <span id="resolve-btn-label">Resolve</span>
+                <i id="resolve-btn-icon" data-lucide="arrow-right" class="size-4"></i>
+              </button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
+              <label class="flex items-center gap-2 text-sm">
+                <span class="text-base-content/60">Quality</span>
+                <select id="quality" class="select select-bordered select-sm w-28">
+                  <option value="480" selected>480p</option>
+                  <option value="360">360p</option>
+                  <option value="720">720p</option>
+                  <option value="1080">1080p</option>
+                  <option value="2160">4K</option>
+                </select>
+              </label>
+
+              <label class="label cursor-pointer gap-2 py-0">
+                <input id="recursive" type="checkbox" class="checkbox checkbox-sm checkbox-primary" />
+                <span class="label-text text-sm">Walk subfolders</span>
+              </label>
+
+              <label class="label cursor-pointer gap-2 py-0">
+                <input id="want-dlink" type="checkbox" class="checkbox checkbox-sm checkbox-primary" checked />
+                <span class="label-text text-sm">Ask for direct link</span>
+              </label>
+
+              <span class="ml-auto hidden items-center gap-1 text-xs text-base-content/50 sm:flex">
+                <i data-lucide="shield-check" class="size-3"></i> runs server-side
+              </span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 border-t border-base-300 pt-3">
+              <span class="text-xs text-base-content/50">try:</span>
+              <button type="button" class="btn btn-ghost btn-xs font-mono"
+                      data-sample="https://teraboxurl.com/s/1CSGgK4fZaKbblLziT5qQeA">1CSGgK4…</button>
+              <button type="button" class="btn btn-ghost btn-xs font-mono"
+                      data-sample="https://teraboxshare.com/s/17d6Jn9ZRvofVTO_aZKZNBQ">17d6Jn9…</button>
+              <button type="button" class="btn btn-ghost btn-xs font-mono"
+                      data-sample="https://1024terabox.com/s/1kOF10AKn0fgbtZd4vtWl5w">1kOF10A…</button>
+              <button type="button" class="btn btn-ghost btn-xs font-mono"
+                      data-sample="https://teraboxshare.com/s/18aRB32lGhE06AwT3x4W6aA">18aRB32…</button>
+            </div>
+          </div>
+        </form>
+
+        <div class="mt-10 grid grid-cols-3 gap-4 text-center">
+          <div>
+            <div class="text-2xl font-semibold">30+</div>
+            <div class="text-xs text-base-content/50">mirror domains</div>
+          </div>
+          <div>
+            <div class="text-2xl font-semibold">4</div>
+            <div class="text-xs text-base-content/50">stream qualities</div>
+          </div>
+          <div>
+            <div class="text-2xl font-semibold">0</div>
+            <div class="text-xs text-base-content/50">runtime deps</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───────────────────────── result ───────────────────────── -->
+    <section id="output" class="mx-auto max-w-6xl px-4 pb-20"></section>
+
+    <!-- ───────────────────────── features ───────────────────────── -->
+    <section id="features" class="border-t border-base-300 bg-base-100/40">
+      <div class="mx-auto max-w-6xl px-4 py-20">
+        <div class="max-w-2xl">
+          <h2 class="text-3xl font-bold sm:text-4xl">What it actually does</h2>
+          <p class="mt-4 text-base-content/70">
+            The resolver replays the real backend flow, captured from the live share app —
+            no HTML scraping of the rendered page, no guessing at endpoints.
+          </p>
+        </div>
+
+        <div class="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div class="card border border-base-300 bg-base-100">
+            <div class="card-body gap-3">
+              <div class="grid size-10 place-items-center rounded-lg bg-primary/15 text-primary">
+                <i data-lucide="scan-text" class="size-5"></i>
+              </div>
+              <h3 class="card-title text-base">Full metadata</h3>
+              <p class="text-sm text-base-content/70">
+                Author, avatar, country, share age, file name, MD5, byte size, duration,
+                resolution and the whole thumbnail set.
+              </p>
+            </div>
+          </div>
+
+          <div class="card border border-base-300 bg-base-100">
+            <div class="card-body gap-3">
+              <div class="grid size-10 place-items-center rounded-lg bg-secondary/15 text-secondary">
+                <i data-lucide="folder-tree" class="size-5"></i>
+              </div>
+              <h3 class="card-title text-base">Files and folders</h3>
+              <p class="text-sm text-base-content/70">
+                Single-file shares read straight from page state. Folder shares walk
+                <code class="font-mono text-xs">/share/list</code>, paginated, optionally recursive.
+              </p>
+            </div>
+          </div>
+
+          <div class="card border border-base-300 bg-base-100">
+            <div class="card-body gap-3">
+              <div class="grid size-10 place-items-center rounded-lg bg-accent/15 text-accent">
+                <i data-lucide="radio" class="size-5"></i>
+              </div>
+              <h3 class="card-title text-base">Live HLS proxy</h3>
+              <p class="text-sm text-base-content/70">
+                Every playlist and segment is re-signed server-side and rewritten, so a
+                stale, session-bound link can never 400141 on you again.
+              </p>
+            </div>
+          </div>
+
+          <div class="card border border-base-300 bg-base-100">
+            <div class="card-body gap-3">
+              <div class="grid size-10 place-items-center rounded-lg bg-info/15 text-info">
+                <i data-lucide="file-json-2" class="size-5"></i>
+              </div>
+              <h3 class="card-title text-base">HTTP-shaped JSON</h3>
+              <p class="text-sm text-base-content/70">
+                <code class="font-mono text-xs">200</code> resolved, <code class="font-mono text-xs">400</code> bad link,
+                <code class="font-mono text-xs">403</code> gated, <code class="font-mono text-xs">404</code> expired,
+                <code class="font-mono text-xs">502</code> upstream. No mystery codes.
+              </p>
+            </div>
+          </div>
+
+          <div class="card border border-base-300 bg-base-100">
+            <div class="card-body gap-3">
+              <div class="grid size-10 place-items-center rounded-lg bg-warning/15 text-warning">
+                <i data-lucide="gauge" class="size-5"></i>
+              </div>
+              <h3 class="card-title text-base">Signed-in unlock</h3>
+              <p class="text-sm text-base-content/70">
+                Pass a <code class="font-mono text-xs">ndus</code> cookie and the direct
+                <code class="font-mono text-xs">dlink</code> plus 720p/1080p/4K become reachable.
+              </p>
+            </div>
+          </div>
+
+          <div class="card border border-base-300 bg-base-100">
+            <div class="card-body gap-3">
+              <div class="grid size-10 place-items-center rounded-lg bg-success/15 text-success">
+                <i data-lucide="container" class="size-5"></i>
+              </div>
+              <h3 class="card-title text-base">Deploy anywhere</h3>
+              <p class="text-sm text-base-content/70">
+                One router, three adapters: local Node, Vercel and Netlify. Dockerfile included
+                for Render, Fly, Railway or a VPS.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───────────────────────── api ───────────────────────── -->
+    <section id="api" class="border-t border-base-300">
+      <div class="mx-auto max-w-6xl px-4 py-20">
+        <div class="flex flex-wrap items-end justify-between gap-4">
+          <div class="max-w-2xl">
+            <h2 class="text-3xl font-bold sm:text-4xl">JSON API</h2>
+            <p class="mt-4 text-base-content/70">
+              Same origin as this page. CORS open. Every response is JSON except the
+              playlist, the segment proxy and the download stream.
+            </p>
+          </div>
+          <a class="btn btn-outline btn-sm gap-2" href="/api" target="_blank" rel="noreferrer">
+            <i data-lucide="external-link" class="size-4"></i> open /api
+          </a>
+        </div>
+
+        <div class="mt-10 overflow-x-auto rounded-box border border-base-300 bg-base-100">
+          <table class="table table-zebra">
+            <thead>
+              <tr>
+                <th class="w-20">Method</th>
+                <th>Endpoint</th>
+                <th class="hidden md:table-cell">Returns</th>
+              </tr>
+            </thead>
+            <tbody class="font-mono text-xs">
+              <tr>
+                <td><span class="badge badge-success badge-sm font-sans">GET</span></td>
+                <td>/api</td>
+                <td class="hidden md:table-cell font-sans text-sm text-base-content/70">endpoint index, version, notes</td>
+              </tr>
+              <tr>
+                <td><span class="badge badge-success badge-sm font-sans">GET</span></td>
+                <td>/api/health</td>
+                <td class="hidden md:table-cell font-sans text-sm text-base-content/70">liveness, cache size, uptime</td>
+              </tr>
+              <tr>
+                <td><span class="badge badge-info badge-sm font-sans">POST</span></td>
+                <td>/api/resolve</td>
+                <td class="hidden md:table-cell font-sans text-sm text-base-content/70">full resolution JSON</td>
+              </tr>
+              <tr>
+                <td><span class="badge badge-success badge-sm font-sans">GET</span></td>
+                <td>/api/resolve?url=…&amp;quality=480</td>
+                <td class="hidden md:table-cell font-sans text-sm text-base-content/70">same, for curl</td>
+              </tr>
+              <tr>
+                <td><span class="badge badge-success badge-sm font-sans">GET</span></td>
+                <td>/api/playlist.m3u8?t=…</td>
+                <td class="hidden md:table-cell font-sans text-sm text-base-content/70">HLS playlist, segments rewritten</td>
+              </tr>
+              <tr>
+                <td><span class="badge badge-success badge-sm font-sans">GET</span></td>
+                <td>/api/segment?u=…</td>
+                <td class="hidden md:table-cell font-sans text-sm text-base-content/70">one media segment (bytes)</td>
+              </tr>
+              <tr>
+                <td><span class="badge badge-success badge-sm font-sans">GET</span></td>
+                <td>/api/download?t=…</td>
+                <td class="hidden md:table-cell font-sans text-sm text-base-content/70">attachment stream</td>
+              </tr>
+              <tr>
+                <td><span class="badge badge-success badge-sm font-sans">GET</span></td>
+                <td>/api/formats</td>
+                <td class="hidden md:table-cell font-sans text-sm text-base-content/70">quality map and what anonymous gets</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="mt-8 grid gap-6 lg:grid-cols-2">
+          <div class="card border border-base-300 bg-base-100">
+            <div class="card-body gap-3">
+              <h3 class="card-title text-base gap-2">
+                <i data-lucide="terminal" class="size-4 text-primary"></i> curl
+              </h3>
+              <div class="mockup-code text-xs">
+                <pre data-prefix="$"><code>curl -s https://your-app.vercel.app/api/resolve \
+  --get --data-urlencode "url=https://terabox.com/s/1CSGgK4fZaKbblLziT5qQeA" | jq</code></pre>
+              </div>
+              <div class="mockup-code text-xs">
+                <pre data-prefix="$"><code># POST with options
+curl -s https://your-app.vercel.app/api/resolve \
+  -H 'content-type: application/json' \
+  -d '{"url":"https://terabox.com/s/1CSGg…","quality":480,"recursive":true}' | jq .success</code></pre>
+              </div>
+            </div>
+          </div>
+
+          <div class="card border border-base-300 bg-base-100">
+            <div class="card-body gap-3">
+              <h3 class="card-title text-base gap-2">
+                <i data-lucide="code-2" class="size-4 text-secondary"></i> fetch
+              </h3>
+              <div class="mockup-code text-xs">
+                <pre data-prefix="1"><code>const r = await fetch("/api/resolve", {</code></pre>
+                <pre data-prefix="2"><code>  method: "POST",</code></pre>
+                <pre data-prefix="3"><code>  headers: { "content-type": "application/json" },</code></pre>
+                <pre data-prefix="4"><code>  body: JSON.stringify({ url, quality: 480 })</code></pre>
+                <pre data-prefix="5"><code>});</code></pre>
+                <pre data-prefix="6"><code>const { file, stream, proxy } = await r.json();</code></pre>
+                <pre data-prefix="7"><code>video.src = proxy.playlist;   // HLS</code></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-8 card border border-base-300 bg-base-100">
+          <div class="card-body">
+            <h3 class="card-title text-base gap-2">
+              <i data-lucide="list-tree" class="size-4 text-accent"></i> response shape
+            </h3>
+            <div class="mockup-code mt-2 max-h-96 overflow-auto text-xs">
+<pre><code>{
+  "status": 200,
+  "success": true,
+  "query":  { "input": "...", "canonical_url": "...", "surl": "...", "share_id": "..." },
+  "share":  { "share_id": "...", "uk": "...",
+              "author": { "username": "CR***T", "uk": "...", "avatar": "..." },
+              "country": "IN", "created_at": "...", "files_total": 1,
+              "total_size": 732854110, "total_size_human": "698.9 MB" },
+  "file":   { "name": "video.mp4", "size": 732854110, "size_human": "698.9 MB",
+              "md5": "...", "fs_id": "...", "category_name": "video",
+              "duration": 3483, "duration_hms": "58:03", "width": 1280, "height": 720,
+              "thumbnail": "https://data.terabox.com/thumbnail/...", "thumbnails": {} },
+  "files":  [],
+  "play_url": "https://www.terabox.com/share/streaming?...",
+  "stream": { "quality_requested": 480, "quality_served": 480,
+              "playlist_url": "...", "playlist_proxy": "/api/playlist.m3u8?t=...",
+              "window_seconds": 30, "anonymous_preview": true, "segment_count": 3 },
+  "proxy":  { "playlist": "...", "download": "...", "resolve": "..." },
+  "download_url": null,
+  "download_error": { "errno": 400310, "errmsg": "need verify_v2", "status": 403 },
+  "verify_required": true,
+  "dlink_attempts": [ { "host": "www.terabox.com", "errno": 400310 } ],
+  "captcha": { "image_url": "...", "vcode_str": "..." },
+  "elapsed_ms": 5980
+}</code></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───────────────────────── deploy ───────────────────────── -->
+    <section id="deploy" class="border-t border-base-300 bg-base-100/40">
+      <div class="mx-auto max-w-6xl px-4 py-20">
+        <h2 class="text-3xl font-bold sm:text-4xl">Run it yourself</h2>
+        <p class="mt-4 max-w-2xl text-base-content/70">
+          Node 18 or newer. No install step for the app itself — it has zero runtime
+          dependencies.
+        </p>
+
+        <div class="mt-10 grid gap-6 lg:grid-cols-2">
+          <div class="card border border-base-300 bg-base-100">
+            <div class="card-body gap-3">
+              <h3 class="card-title text-base gap-2"><i data-lucide="laptop" class="size-4 text-primary"></i> Local</h3>
+              <div class="mockup-code text-xs">
+                <pre data-prefix="$"><code>git clone https://github.com/XKaiiddo/TeraVortex.git</code></pre>
+                <pre data-prefix="$"><code>cd TeraVortex</code></pre>
+                <pre data-prefix="$"><code>npm start</code></pre>
+                <pre data-prefix="&#8594;"><code>http://localhost:3000</code></pre>
+              </div>
+              <p class="text-xs text-base-content/60">
+                Prints the local link on boot. <code class="font-mono">PORT=8080 npm start</code> to change it.
+              </p>
+            </div>
+          </div>
+
+          <div class="card border border-base-300 bg-base-100">
+            <div class="card-body gap-3">
+              <h3 class="card-title text-base gap-2"><i data-lucide="cloud" class="size-4 text-secondary"></i> Vercel / Netlify</h3>
+              <div class="mockup-code text-xs">
+                <pre data-prefix="1"><code># Vercel — no build step</code></pre>
+                <pre data-prefix="2"><code>vercel deploy --prod</code></pre>
+                <pre data-prefix="3"><code></code></pre>
+                <pre data-prefix="4"><code># Netlify — publish=public, functions=netlify/functions</code></pre>
+                <pre data-prefix="5"><code>netlify deploy --prod</code></pre>
+              </div>
+              <p class="text-xs text-base-content/60">
+                Both configs are committed: <code class="font-mono">vercel.json</code>, <code class="font-mono">netlify.toml</code>.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───────────────────────── legal ───────────────────────── -->
+    <section id="legal" class="border-t border-base-300">
+      <div class="mx-auto max-w-6xl px-4 py-20">
+        <div role="alert" class="alert alert-warning items-start">
+          <i data-lucide="scale" class="size-5 shrink-0"></i>
+          <div>
+            <h3 class="font-semibold">Educational use only</h3>
+            <p class="mt-2 text-sm">
+              TeraVortex is a research and interoperability project. It exists to study how a
+              public file-sharing front end signs and serves its own streams, and to show a
+              clean API design around it. Use it only on shares you own or that were shared
+              with you publicly. Do not use it to redistribute copyrighted material, to
+              defeat access controls, or to hammer a provider's infrastructure. You are
+              responsible for what you resolve and download.
+            </p>
+            <p class="mt-2 text-sm">
+              No warranty. No affiliation with TeraBox, Flextech, or any mirror domain.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ───────────────────────── footer ───────────────────────── -->
+  <footer class="border-t border-base-300 bg-base-100">
+    <div class="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-10 sm:flex-row sm:items-center sm:justify-between">
+      <div class="flex items-center gap-2 text-sm text-base-content/60">
+        <i data-lucide="orbit" class="size-4 text-primary"></i>
+        TeraVortex · built for learning, not for piracy.
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <a class="btn btn-ghost btn-xs gap-1" href="#api"><i data-lucide="braces" class="size-3"></i> API</a>
+        <a class="btn btn-ghost btn-xs gap-1" href="#deploy"><i data-lucide="rocket" class="size-3"></i> Deploy</a>
+        <a class="btn btn-ghost btn-xs gap-1" href="https://github.com/XKaiiddo/TeraVortex" target="_blank" rel="noreferrer">
+          <i data-lucide="git-branch" class="size-3"></i> Source
+        </a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- toasts -->
+  <div id="toasts" class="toast toast-end toast-bottom z-[60]"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/lucide@latest/dist/umd/lucide.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
