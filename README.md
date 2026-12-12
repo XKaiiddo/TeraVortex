@@ -54,11 +54,11 @@
 |---|---|
 | 🔗 | **Every known mirror** — `terabox.com`, `.app`, `.net`, `.fun`, `.space`, `1024tera.com`, `1024terabox.com`, `teraboxshare.com`, `teraboxurl.com`, `teraboxlink.com`, `terasharelink.com`, `dumbox.com`, `4funbox.com`, `mirrobox.com`, `freeterabox.com` + more |
 | 🧾 | **Full metadata** — author, avatar, country, share age, name, MD5, size, duration, resolution, 4 thumbnails |
-| 📁 | **Files *and* folders** — single-file shares read from page state; folder shares page through `/share/list`, optionally recursive |
+| 📁 | **Files *and* folders** — single files read from the page state; folder shares (including a folder that holds exactly one file) walk `/share/list`, optionally recursive |
 | 🎬 | **Working HLS stream** — re-signed and rewritten server-side, so it never dies with `400141` |
 | ⬇️ | **Download endpoint** — streams media to the browser with `Content-Disposition: attachment` |
 | 🔑 | **Signed-in unlock** — pass an `ndus` cookie for the real `dlink` and 720p/1080p/4K |
-| 🧪 | **26 offline tests**, zero network |
+| 🧪 | **32 offline tests**, zero network |
 | 📦 | **Zero runtime dependencies** — plain Node, `fetch` + `node:crypto` |
 | 🎨 | **DaisyUI + Lexend + Lucide** landing page with live player and API docs |
 | ☁️ | **Deploy anywhere** — local, Docker, Vercel, Netlify, Render, Fly, Railway |
@@ -104,26 +104,26 @@ docker run -p 3000:3000 teravortex
 
 ```bash
 curl -s http://localhost:3000/api/resolve \
-  --get --data-urlencode "url=https://terabox.com/s/1CSGgK4fZaKbblLziT5qQeA" | jq
+  --get --data-urlencode "url=https://terabox.com/s/XXXXXXXXXXXXXX" | jq
 ```
 
 ---
 
 ## 🔗 Supported links
 
-All of these resolve to the same share:
+Every shape below is accepted — swap `XXXXXXXXXXXXXX` for your own share token:
 
 ```text
-https://terabox.com/s/1CSGgK4fZaKbblLziT5qQeA
-https://www.terabox.app/s/1CSGgK4fZaKbblLziT5qQeA
-https://teraboxshare.com/s/17d6Jn9ZRvofVTO_aZKZNBQ
-https://teraboxurl.com/s/1CSGgK4fZaKbblLziT5qQeA
-https://teraboxlink.com/s/1CSGgK4fZaKbblLziT5qQeA
-https://1024terabox.com/s/1kOF10AKn0fgbtZd4vtWl5w
-https://1024tera.com/s/18aRB32lGhE06AwT3x4W6aA
-https://www.terabox.com/sharing/link?surl=CSGgK4fZaKbblLziT5qQeA
-https://www.1024tera.com/wap/share/filelist?surl=abc123XYZ
-1CSGgK4fZaKbblLziT5qQeA            # bare token
+https://terabox.com/s/XXXXXXXXXXXXXX
+https://www.terabox.app/s/XXXXXXXXXXXXXX
+https://teraboxshare.com/s/XXXXXXXXXXXXXX
+https://teraboxurl.com/s/XXXXXXXXXXXXXX
+https://teraboxlink.com/s/XXXXXXXXXXXXXX
+https://1024terabox.com/s/XXXXXXXXXXXXXX
+https://1024tera.com/s/XXXXXXXXXXXXXX
+https://www.terabox.com/sharing/link?surl=XXXXXXXXXXXXXX
+https://www.1024tera.com/wap/share/filelist?surl=XXXXXXXXXXXXXX
+XXXXXXXXXXXXXX          # bare token, with or without the leading 1
 ```
 
 | Input form | Parsed? |
@@ -138,6 +138,11 @@ https://www.1024tera.com/wap/share/filelist?surl=abc123XYZ
 > The `/s/` token normally carries a leading `1`; TeraVortex tries **both** forms and
 > keeps whichever the backend accepts. That single check is what turns a
 > `460030 "dragdrop"` into a working resolver.
+>
+> A share with **one entry** can still be a *folder* that holds that one file.
+> v1.1 detects that and walks `/share/list` instead of reporting an empty result. Note
+> that `/share/list` wants the **raw surl** (no leading `1`) — the prefixed form answers
+> `errno 105` on many shares.
 
 ---
 
@@ -200,7 +205,7 @@ CORS is open (`Access-Control-Allow-Origin: *`), and `OPTIONS` is answered.
 
 ```json
 {
-  "url": "https://terabox.com/s/1CSGgK4fZaKbblLziT5qQeA",
+  "url": "https://terabox.com/s/XXXXXXXXXXXXXX",
   "quality": 480,
   "recursive": false,
   "dlink": true,
@@ -211,7 +216,7 @@ CORS is open (`Access-Control-Allow-Origin: *`), and `OPTIONS` is answered.
 ```bash
 curl -s https://your-app.vercel.app/api/resolve \
   -H 'content-type: application/json' \
-  -d '{"url":"https://terabox.com/s/1CSGg…","quality":480}' | jq .file.name
+  -d '{"url":"https://terabox.com/s/XXXX…","quality":480}' | jq .file.name
 ```
 
 ### Response
@@ -222,18 +227,18 @@ curl -s https://your-app.vercel.app/api/resolve \
   "success": true,
   "query":  { "input": "...", "canonical_url": "...", "surl": "...", "share_id": "..." },
   "share":  {
-    "share_id": "5111823362", "uk": "4399669646871",
-    "author": { "username": "CR***T", "uk": "4399669646871", "avatar": "..." },
+    "share_id": "1000000001", "uk": "0000000000001",
+    "author": { "username": "DE***O", "uk": "0000000000001", "avatar": "..." },
     "country": "IN", "region": "jp",
     "created_at": "2026-01-04T10:08:00Z", "expires_in_days": 0,
     "files_total": 1, "total_size": 732854110, "total_size_human": "698.9 MB"
   },
   "file": {
-    "name": "getnewlink.com UUAIVT18.mp4",
-    "path": "/2026-01-04 18-08/getnewlink.com UUAIVT18.mp4",
-    "fs_id": "337115912380753", "is_dir": false,
+    "name": "demo-clip.mp4",
+    "path": "/2026-01-04 18-08/demo-clip.mp4",
+    "fs_id": "100000000000001", "is_dir": false,
     "size": 732854110, "size_human": "698.9 MB",
-    "md5": "71e41c6d7e91fbf6932c787846c1de08",
+    "md5": "0123456789abcdef0123456789abcdef",
     "category": 1, "category_name": "video",
     "created_at": "...", "modified_at": "...",
     "duration": 3483, "duration_hms": "58:03",
@@ -348,7 +353,7 @@ TeraVortex/
 │   ├── index.js               # Vercel: /api
 │   └── [...path].js           # Vercel: /api/*
 ├── netlify/functions/api.mjs  # Netlify Functions v2 handler
-├── tests/terabox.test.js      # 26 offline tests (node --test)
+├── tests/terabox.test.js      # 32 offline tests (node --test)
 ├── server.js                  # local zero-dependency server
 ├── vercel.json · netlify.toml · Dockerfile
 └── README.md
@@ -415,9 +420,10 @@ npm test
 
 Offline, no network. Covers link parsing for every domain and query form, size /
 duration formatting, the HMAC-SHA1 sign vector taken from the live bundle, SSR state
-and jsToken parsing, file normalisation, folder listing, the whole JSON assembly with
-the network layer stubbed, stream-token round-trips, and the router (`/api`,
-`/api/health`, 404, CORS preflight).
+and jsToken parsing, file normalisation, folder walking (non-recursive and recursive),
+the `shorturl` raw/prefixed fallback, the whole JSON assembly with the network layer
+stubbed, stream-token round-trips, and the router (`/api`, `/api/health`, 404, CORS
+preflight).
 
 ---
 
@@ -429,6 +435,7 @@ the network layer stubbed, stream-token round-trips, and the router (`/api`,
 | `400310 need verify_v2` | `/share/download` captcha gate | pass an `ndus` cookie |
 | `errno 130` on 720p | quality not available anonymously | falls back to 480p automatically |
 | `460030` / `dragdrop` | share deleted, expired or never existed | confirm the link in a browser |
+| `404 __INITIAL_STATE__ missing` on a link that plays in a browser | the mirror redirected to a throttled page, or the share root is a folder | v1.1 retries every page host and walks folders; if it persists, retry in a minute |
 | only ~30 s of video | anonymous playlist window | expected; cookie unlocks the rest |
 | page loads unstyled | CDN blocked on your network | DaisyUI/Tailwind/Lexend/hls are loaded from jsDelivr — allow it, or self-host |
 | `EADDRINUSE` | port already taken | `PORT=8080 npm start` |

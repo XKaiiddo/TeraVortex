@@ -373,12 +373,5 @@ $('#resolve-form').addEventListener('submit', (event) => {
   resolve($('#link').value.trim());
 });
 
-document.querySelectorAll('[data-sample]').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    $('#link').value = btn.dataset.sample;
-    resolve(btn.dataset.sample);
-  });
-});
-
 document.addEventListener('DOMContentLoaded', icons);
 icons();

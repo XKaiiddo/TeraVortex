@@ -96,7 +96,7 @@
               </span>
               <input id="link" name="link" type="text" autocomplete="off" spellcheck="false"
                      class="input input-bordered join-item w-full flex-1 font-mono text-sm"
-                     placeholder="https://terabox.com/s/1CSGgK4fZaKbblLziT5qQeA" />
+                     placeholder="https://terasharefile.com/s/XXXXXXXXXXXXXX" />
               <button id="resolve-btn" type="submit" class="btn btn-primary join-item gap-2">
                 <span id="resolve-btn-label">Resolve</span>
                 <i id="resolve-btn-icon" data-lucide="arrow-right" class="size-4"></i>
@@ -131,15 +131,11 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-2 border-t border-base-300 pt-3">
-              <span class="text-xs text-base-content/50">try:</span>
-              <button type="button" class="btn btn-ghost btn-xs font-mono"
-                      data-sample="https://teraboxurl.com/s/1CSGgK4fZaKbblLziT5qQeA">1CSGgK4…</button>
-              <button type="button" class="btn btn-ghost btn-xs font-mono"
-                      data-sample="https://teraboxshare.com/s/17d6Jn9ZRvofVTO_aZKZNBQ">17d6Jn9…</button>
-              <button type="button" class="btn btn-ghost btn-xs font-mono"
-                      data-sample="https://1024terabox.com/s/1kOF10AKn0fgbtZd4vtWl5w">1kOF10A…</button>
-              <button type="button" class="btn btn-ghost btn-xs font-mono"
-                      data-sample="https://teraboxshare.com/s/18aRB32lGhE06AwT3x4W6aA">18aRB32…</button>
+              <span class="text-xs text-base-content/50">accepted forms:</span>
+              <span class="badge badge-ghost badge-sm font-mono">/s/XXXXXXXXXXXXXX</span>
+              <span class="badge badge-ghost badge-sm font-mono">?surl=XXXXXXXXXXXXXX</span>
+              <span class="badge badge-ghost badge-sm font-mono">XXXXXXXXXXXXXX</span>
+              <span class="ml-auto text-xs text-base-content/40">paste your own link</span>
             </div>
           </div>
         </form>
@@ -336,13 +332,13 @@
               </h3>
               <div class="mockup-code text-xs">
                 <pre data-prefix="$"><code>curl -s https://your-app.vercel.app/api/resolve \
-  --get --data-urlencode "url=https://terabox.com/s/1CSGgK4fZaKbblLziT5qQeA" | jq</code></pre>
+  --get --data-urlencode "url=https://terasharefile.com/s/XXXXXXXXXXXXXX" | jq</code></pre>
               </div>
               <div class="mockup-code text-xs">
                 <pre data-prefix="$"><code># POST with options
 curl -s https://your-app.vercel.app/api/resolve \
   -H 'content-type: application/json' \
-  -d '{"url":"https://terabox.com/s/1CSGg…","quality":480,"recursive":true}' | jq .success</code></pre>
+  -d '{"url":"https://terasharefile.com/s/XXXX…","quality":480,"recursive":true}' | jq .success</code></pre>
               </div>
             </div>
           </div>
@@ -376,7 +372,7 @@ curl -s https://your-app.vercel.app/api/resolve \
   "success": true,
   "query":  { "input": "...", "canonical_url": "...", "surl": "...", "share_id": "..." },
   "share":  { "share_id": "...", "uk": "...",
-              "author": { "username": "CR***T", "uk": "...", "avatar": "..." },
+              "author": { "username": "DE***O", "uk": "...", "avatar": "..." },
               "country": "IN", "created_at": "...", "files_total": 1,
               "total_size": 732854110, "total_size_human": "698.9 MB" },
   "file":   { "name": "video.mp4", "size": 732854110, "size_human": "698.9 MB",
