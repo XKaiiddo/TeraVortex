@@ -13,8 +13,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>TeraVortex — TeraBox link resolver, streamer & API</title>
-  <meta name="description" content="Resolve any TeraBox share link — every mirror domain, single files and folders — into metadata, an HLS stream and a direct download when the backend allows it. Ships with a JSON API and a self-hostable UI." />
+  <title>TeraVortex — TeraBox link resolver, streamer & downloader</title>
+  <meta name="description" content="Resolve any TeraBox share link — every mirror domain, single files and folders — into metadata, an HLS stream and a direct download when the backend allows it. Ships with an API and a self-hostable UI." />
   <meta name="theme-color" content="#0f172a" />
   <meta property="og:title" content="TeraVortex" />
   <meta property="og:description" content="TeraBox share links → metadata, stream, download. One API, every domain." />
@@ -90,29 +90,30 @@
 
         <h1 class="text-3xl font-bold leading-tight tracking-tight sm:text-6xl">
           TeraBox links in.<br class="hidden sm:block" />
-          <span class="bg-gradient-to-r from-primary via-secondary to-accent bg-clip-text text-transparent">Stream and JSON out.</span>
+          <span class="text-primary drop-shadow-sm">Stream and download out.</span>
         </h1>
 
         <p class="mx-auto mt-5 max-w-2xl text-base text-base-content/70 sm:text-lg">
           Paste a share link. TeraVortex resolves the author, file name, size, duration,
-          thumbnails, a playable HLS stream and — when the session allows it — a direct
+          thumbnails, a playable HLS stream and a direct
           download URL. Files and folders, every known domain.
         </p>
 
         <!-- resolver card -->
         <form id="resolve-form" class="card mx-auto mt-10 w-full max-w-3xl border border-base-300 bg-base-100 shadow-2xl">
           <div class="card-body gap-4 text-left">
-            <label class="label pb-0" for="link">
-              <span class="label-text font-medium">Share link</span>
-              <span class="label-text-alt text-base-content/50">/s/… · ?surl=… · bare token</span>
-            </label>
 
             <div class="join join-vertical w-full max-w-full sm:join-horizontal">
-              <label class="input input-primary join-item w-full min-w-0 flex-1">
-                <i data-lucide="link" class="size-4 shrink-0 opacity-50"></i>
-                <input id="link" name="link" type="text" autocomplete="off" spellcheck="false"
-                       class="min-w-0 grow font-mono text-sm"
-                       placeholder="https://terasharefile.com/s/XXXXXXXXXXXXXX" />
+              <label class="input join-item w-full min-w-0 flex-1">
+                <svg class="h-[1em] opacity-50" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+                  <g stroke-linejoin="round" stroke-linecap="round" stroke-width="2.5" fill="none" stroke="currentColor">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <path d="m21 21-4.3-4.3"></path>
+                  </g>
+                </svg>
+                <input id="link" name="link" type="search" required autocomplete="off" spellcheck="false"
+                       class="min-w-0 grow"
+                       placeholder="Paste TeraBox share link" />
               </label>
               <button id="resolve-btn" type="submit" class="btn btn-primary join-item gap-2">
                 <span id="resolve-btn-label">Resolve</span>
@@ -124,11 +125,8 @@
               <label class="flex items-center gap-2 text-sm">
                 <span class="text-base-content/60">Quality</span>
                 <select id="quality" class="select select-primary select-sm w-28">
-                  <option value="480" selected>480p</option>
+                  <option value="480" selected>480p (max)</option>
                   <option value="360">360p</option>
-                  <option value="720">720p</option>
-                  <option value="1080">1080p</option>
-                  <option value="2160">4K</option>
                 </select>
               </label>
 
@@ -146,14 +144,6 @@
                 <i data-lucide="shield-check" class="size-3"></i> runs server-side
               </span>
             </div>
-
-            <div class="flex flex-wrap items-center gap-2 border-t border-base-300 pt-3">
-              <span class="text-xs text-base-content/50">accepted forms:</span>
-              <span class="badge badge-ghost badge-sm font-mono">/s/XXXXXXXXXXXXXX</span>
-              <span class="badge badge-ghost badge-sm font-mono">?surl=XXXXXXXXXXXXXX</span>
-              <span class="badge badge-ghost badge-sm font-mono">XXXXXXXXXXXXXX</span>
-              <span class="ml-auto text-xs text-base-content/40">paste your own link</span>
-            </div>
           </div>
         </form>
 
@@ -163,8 +153,8 @@
             <div class="stat-desc">mirror domains</div>
           </div>
           <div class="stat min-w-0 px-2 py-4 sm:px-4">
-            <div class="stat-value text-secondary text-xl sm:text-3xl">4</div>
-            <div class="stat-desc">stream qualities</div>
+            <div class="stat-value text-secondary text-xl sm:text-3xl">480p</div>
+            <div class="stat-desc">max stream quality</div>
           </div>
           <div class="stat min-w-0 px-2 py-4 sm:px-4">
             <div class="stat-value text-accent text-xl sm:text-3xl">0</div>
@@ -233,7 +223,7 @@
               <div class="grid size-10 place-items-center rounded-lg bg-info/15 text-info">
                 <i data-lucide="file-json-2" class="size-5"></i>
               </div>
-              <h3 class="card-title text-base">HTTP-shaped JSON</h3>
+              <h3 class="card-title text-base">Clean status codes</h3>
               <p class="text-sm text-base-content/70">
                 <code class="font-mono text-xs">200</code> resolved, <code class="font-mono text-xs">400</code> bad link,
                 <code class="font-mono text-xs">403</code> gated, <code class="font-mono text-xs">404</code> expired,
@@ -276,10 +266,10 @@
       <div class="mx-auto max-w-6xl px-4 py-20">
         <div class="flex flex-wrap items-end justify-between gap-4">
           <div class="max-w-2xl">
-            <h2 class="text-3xl font-bold sm:text-4xl">JSON API</h2>
+            <h2 class="text-3xl font-bold sm:text-4xl">API</h2>
             <p class="mt-4 text-base-content/70">
-              Same origin as this page. Every response is JSON except the
-              playlist, the segment proxy and the download stream.
+              Same origin as this page — resolve, playlist, segment,
+              thumbnail and download endpoints.
             </p>
           </div>
           <a class="btn btn-outline btn-sm gap-2" href="/api" target="_blank" rel="noreferrer">
@@ -310,7 +300,7 @@
               <tr>
                 <td><span class="badge badge-info badge-sm font-sans">POST</span></td>
                 <td>/api/resolve</td>
-                <td class="hidden md:table-cell font-sans text-sm text-base-content/70">full resolution JSON</td>
+                <td class="hidden md:table-cell font-sans text-sm text-base-content/70">full resolution result</td>
               </tr>
               <tr>
                 <td><span class="badge badge-success badge-sm font-sans">GET</span></td>
@@ -384,41 +374,6 @@
             </div>
           </div>
         </div>
-
-        <div class="card card-border mt-8 min-w-0 bg-base-100 shadow-sm">
-          <div class="card-body min-w-0">
-            <h3 class="card-title text-base gap-2">
-              <i data-lucide="list-tree" class="size-4 text-accent"></i> response shape
-            </h3>
-            <div class="mockup-code mt-2 max-h-96 w-full max-w-full overflow-auto text-xs">
-<pre><code>{
-  "status": 200,
-  "success": true,
-  "query":  { "input": "...", "canonical_url": "...", "surl": "...", "share_id": "..." },
-  "share":  { "share_id": "...", "uk": "...",
-              "author": { "username": "DE***O", "uk": "...", "avatar": "..." },
-              "country": "IN", "created_at": "...", "files_total": 1,
-              "total_size": 732854110, "total_size_human": "698.9 MB" },
-  "file":   { "name": "video.mp4", "size": 732854110, "size_human": "698.9 MB",
-              "md5": "...", "fs_id": "...", "category_name": "video",
-              "duration": 3483, "duration_hms": "58:03", "width": 1280, "height": 720,
-              "thumbnail": "https://data.terabox.com/thumbnail/...", "thumbnails": {} },
-  "files":  [],
-  "play_url": "https://www.terabox.com/share/streaming?...",
-  "stream": { "quality_requested": 480, "quality_served": 480,
-              "playlist_url": "...", "playlist_proxy": "/api/playlist.m3u8?t=...",
-              "window_seconds": 30, "anonymous_preview": true, "segment_count": 3 },
-  "proxy":  { "playlist": "...", "download": "...", "resolve": "..." },
-  "download_url": null,
-  "download_error": { "errno": 400310, "errmsg": "need verify_v2", "status": 403 },
-  "verify_required": true,
-  "dlink_attempts": [ { "host": "www.terabox.com", "errno": 400310 } ],
-  "captcha": { "image_url": "...", "vcode_str": "..." },
-  "elapsed_ms": 5980
-}</code></pre>
-            </div>
-          </div>
-        </div>
       </div>
     </section>
 
@@ -470,20 +425,47 @@
 
   <!-- ───────────────────────── footer ───────────────────────── -->
   <footer class="border-t border-base-300 bg-base-100">
-    <div class="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-10 sm:flex-row sm:items-center sm:justify-between">
-      <div class="flex items-center gap-2 text-sm text-base-content/60">
-        <i data-lucide="orbit" class="size-4 text-primary"></i>
-        TeraVortex · every mirror, one endpoint.
-      </div>
-      <div class="flex flex-wrap items-center gap-2">
+    <div class="mx-auto flex max-w-6xl flex-col items-center gap-3 px-4 py-10 text-center">
+      <p class="text-base font-medium text-base-content">Made with ❤️ by Kaiiddo 🇮🇳</p>
+      <div class="flex flex-wrap items-center justify-center gap-2">
         <a class="btn btn-ghost btn-xs gap-1" href="#api"><i data-lucide="braces" class="size-3"></i> API</a>
         <a class="btn btn-ghost btn-xs gap-1" href="#deploy"><i data-lucide="rocket" class="size-3"></i> Deploy</a>
         <a class="btn btn-ghost btn-xs gap-1" href="https://github.com/XKaiiddo/TeraVortex" target="_blank" rel="noreferrer">
           <i data-lucide="git-branch" class="size-3"></i> Source
         </a>
+        <a class="btn btn-ghost btn-xs gap-1" href="https://xkaiiddo.t.me" target="_blank" rel="noreferrer">
+          <i data-lucide="send" class="size-3"></i> Telegram
+        </a>
       </div>
     </div>
   </footer>
+
+
+  <!-- support popup: shown on every visit -->
+  <dialog id="support-modal" class="modal">
+    <div class="modal-box max-w-md text-center">
+      <div class="mx-auto mb-3 grid size-14 place-items-center rounded-full bg-primary/15 text-primary">
+        <i data-lucide="heart" class="size-7"></i>
+      </div>
+      <h3 class="text-xl font-bold">Please support this project 🙏</h3>
+      <p class="py-3 text-sm text-base-content/70">
+        TeraVortex is free and open source. Ek GitHub star aur Telegram join
+        karne se project ko bahut support milega!
+      </p>
+      <div class="flex flex-col gap-2 sm:flex-row sm:justify-center">
+        <a class="btn btn-primary gap-2" href="https://github.com/XKaiiddo/TeraVortex" target="_blank" rel="noreferrer">
+          <i data-lucide="star" class="size-4"></i> Star on GitHub
+        </a>
+        <a class="btn btn-secondary gap-2" href="https://xkaiiddo.t.me" target="_blank" rel="noreferrer">
+          <i data-lucide="send" class="size-4"></i> Join Telegram
+        </a>
+      </div>
+      <div class="modal-action justify-center">
+        <form method="dialog"><button class="btn btn-ghost btn-sm">Close</button></form>
+      </div>
+    </div>
+    <form method="dialog" class="modal-backdrop"><button>close</button></form>
+  </dialog>
 
   <!-- toasts -->
   <div id="toasts" class="toast toast-end toast-bottom z-[60]"></div>

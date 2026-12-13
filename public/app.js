@@ -111,236 +111,202 @@ function stat(label, value) {
     </div>`;
 }
 
+/* ── file explorer helpers ── */
+function fileIcon(x) {
+  if (x.is_dir) return ['folder', 'text-warning'];
+  const ext = String(x.name || '').split('.').pop().toLowerCase();
+  const cat = x.category_name || '';
+  if (cat === 'video' || ['mp4','mkv','webm','mov','avi','flv','wmv','m4v','3gp','ts'].includes(ext)) return ['file-video', 'text-primary'];
+  if (cat === 'image' || ['jpg','jpeg','png','gif','webp','bmp','svg','heic'].includes(ext)) return ['file-image', 'text-success'];
+  if (cat === 'audio' || ['mp3','wav','flac','aac','ogg','m4a'].includes(ext)) return ['file-audio', 'text-secondary'];
+  if (ext === 'pdf') return ['file-text', 'text-error'];
+  if (['zip','rar','7z','tar','gz','xz'].includes(ext)) return ['file-archive', 'text-warning'];
+  if (['doc','docx','txt','md','rtf','odt'].includes(ext)) return ['file-text', 'text-info'];
+  if (['xls','xlsx','csv'].includes(ext)) return ['file-spreadsheet', 'text-success'];
+  if (['ppt','pptx'].includes(ext)) return ['file-presentation', 'text-error'];
+  if (['js','ts','py','java','c','cpp','html','css','json','sh'].includes(ext)) return ['file-code', 'text-accent'];
+  if (['apk','exe','msi','dmg'].includes(ext)) return ['package', 'text-secondary'];
+  return ['file', 'text-base-content/50'];
+}
+function fileType(x) {
+  if (x.is_dir) return 'Folder';
+  const ext = String(x.name || '').split('.').pop();
+  return ext && ext !== x.name ? ext.toUpperCase() + ' file' : (x.category_name || 'File');
+}
+/* Build explorer entries for a directory from flat file paths. */
+function explorerEntries(files, dir) {
+  const folders = new Map(); const here = [];
+  for (const x of files) {
+    const parts = String(x.path || x.name || '').split('/').filter(Boolean);
+    if (!parts.length) continue;
+    const rel = dir ? parts.slice(dir.split('/').filter(Boolean).length) : parts;
+    // only entries under current dir
+    if (dir && parts.slice(0, dir.split('/').filter(Boolean).length).join('/') !== dir.replace(/^\/|\/$/g, '')) continue;
+    if (rel.length > 1) {
+      const name = rel[0];
+      if (!folders.has(name)) folders.set(name, { name, is_dir: true, path: (dir || '') + '/' + name, size: 0, count: 0 });
+      const fo = folders.get(name); fo.size += x.size || 0; fo.count += 1;
+    } else if (rel.length === 1) here.push(x);
+  }
+  return [...folders.values(), ...here];
+}
+function renderExplorer(res, dir = '') {
+  const files = res.files || [];
+  const entries = explorerEntries(files, dir);
+  const crumbs = dir.split('/').filter(Boolean);
+  const crumbHtml = [`<li><button data-dir="" class="gap-1"><i data-lucide="home" class="size-3.5"></i>Home</button></li>`]
+    .concat(crumbs.map((c, i) => `<li><button data-dir="${esc('/' + crumbs.slice(0, i + 1).join('/'))}">${esc(c)}</button></li>`)).join('');
+  const rows = entries.map((x) => {
+    const [icon, tone] = fileIcon(x);
+    const isPrimary = !x.is_dir && res.file && x.fs_id === res.file.fs_id;
+    const dl = x.download_url || (isPrimary ? res.proxy?.download : '');
+    return `<tr class="${x.is_dir ? 'cursor-pointer hover' : 'hover'}" ${x.is_dir ? `data-open-dir="${esc(x.path)}"` : ''}>
+      <td class="min-w-0"><span class="flex min-w-0 items-center gap-2">
+        <i data-lucide="${icon}" class="size-5 shrink-0 ${tone}"></i>
+        <span class="truncate font-medium" title="${esc(x.name)}">${esc(x.name)}</span>
+        ${x.is_dir ? `<span class="badge badge-ghost badge-xs shrink-0">${x.count} item${x.count === 1 ? '' : 's'}</span>` : ''}
+      </span></td>
+      <td class="whitespace-nowrap text-xs">${esc(x.size_human || fmtBytes(x.size))}</td>
+      <td class="hidden whitespace-nowrap text-xs sm:table-cell">${esc((x.modified_at || x.created_at || '').slice(0, 10) || '—')}</td>
+      <td class="hidden whitespace-nowrap text-xs md:table-cell">${esc(fileType(x))}</td>
+      <td class="w-10 text-right">${dl ? `<a href="${esc(dl)}" class="btn btn-ghost btn-xs btn-square" title="Download" aria-label="Download ${esc(x.name)}"><i data-lucide="download" class="size-4"></i></a>` : ''}</td>
+    </tr>`;
+  }).join('');
+  return `
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-base-300 px-4 py-3">
+      <h3 class="card-title text-base gap-2"><i data-lucide="folder-open" class="size-4 text-warning"></i> Files</h3>
+      <div class="breadcrumbs max-w-full overflow-x-auto text-sm"><ul>${crumbHtml}</ul></div>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="table table-sm w-full">
+        <thead><tr><th>Name</th><th>Size</th><th class="hidden sm:table-cell">Modified</th><th class="hidden md:table-cell">Type</th><th></th></tr></thead>
+        <tbody>${rows || '<tr><td colspan="5" class="text-center text-sm text-base-content/50">This folder is empty</td></tr>'}</tbody>
+      </table>
+    </div>`;
+}
+
 function renderResult(res) {
   lastResult = res;
   const f = res.file || {};
   const s = res.share || {};
   const stream = res.stream || {};
   const proxy = res.proxy || {};
-
   const thumbUrl = proxy.thumbnail || f.thumbnail || '';
-  const thumb = `
-    ${thumbUrl
-      ? `<img src="${esc(thumbUrl)}" alt="" class="h-full w-full object-cover" loading="lazy"
-              onerror="this.remove()" />`
-      : ''}
-    <span class="absolute inset-0 grid place-items-center bg-gradient-to-t from-black/50 via-transparent to-black/10">
-      <button id="thumb-play" type="button" aria-label="Play video"
-              class="btn btn-primary btn-circle btn-lg shadow-2xl transition-transform hover:scale-110">
-        <i data-lucide="play" class="size-7"></i>
-      </button>
-    </span>`;
 
   const badges = [];
   if (res.status === 200) badges.push(`<span class="badge badge-success badge-sm gap-1"><i data-lucide="check" class="size-3"></i>200</span>`);
   if (f.category_name) badges.push(`<span class="badge badge-ghost badge-sm">${esc(f.category_name)}</span>`);
   if (stream.quality_served) badges.push(`<span class="badge badge-primary badge-sm">${esc(stream.quality_served)}p</span>`);
-  if (f.is_dir) badges.push(`<span class="badge badge-info badge-sm">folder</span>`);
-
-  const filesRows = (res.files || []).map((x) => `
-    <tr>
-      <td class="max-w-[22rem] truncate font-mono text-xs" title="${esc(x.name)}">${esc(x.name)}</td>
-      <td class="text-xs whitespace-nowrap">${esc(x.size_human || fmtBytes(x.size))}</td>
-      <td class="text-xs whitespace-nowrap">${esc(x.duration_hms || '—')}</td>
-      <td class="text-xs whitespace-nowrap">${esc(x.category_name || '')}</td>
-    </tr>`).join('');
 
   output.innerHTML = `
     <div class="min-w-0 space-y-6">
       <div class="card overflow-hidden border border-base-300 bg-base-100 shadow-2xl lg:card-side">
-        <figure class="relative h-56 w-full shrink-0 overflow-hidden bg-base-300 sm:h-64 lg:h-72 lg:w-80">${thumb}</figure>
-        <div class="card-body gap-4">
+        <div class="w-full shrink-0 lg:w-[28rem]">
+          <figure id="stage" class="relative aspect-video w-full overflow-hidden bg-black">
+            ${thumbUrl ? `<img id="stage-thumb" src="${esc(thumbUrl)}" alt="" class="absolute inset-0 h-full w-full object-cover" onerror="this.remove()" />` : ''}
+            <span id="stage-overlay" class="absolute inset-0 grid place-items-center bg-gradient-to-t from-black/50 via-transparent to-black/10">
+              <button id="thumb-play" type="button" aria-label="Play video"
+                      class="btn btn-primary btn-circle btn-lg shadow-2xl transition-transform hover:scale-110">
+                <i data-lucide="play" class="size-7"></i>
+              </button>
+            </span>
+            <video id="player" class="absolute inset-0 hidden h-full w-full bg-black" controls playsinline
+                   poster="${esc(thumbUrl)}"></video>
+          </figure>
+          <div class="flex flex-wrap items-center gap-2 bg-base-200 px-3 py-2">
+            <label class="flex items-center gap-1 text-xs">
+              <span class="text-base-content/60">Quality</span>
+              <select id="player-quality" class="select select-xs">
+                ${[360, 480].map((q) =>
+                  `<option value="${q}" ${q === Number(stream.quality_served || 480) ? 'selected' : ''}>${q}p${q === 480 ? ' (max)' : ''}</option>`).join('')}
+              </select>
+            </label>
+            <label class="flex items-center gap-1 text-xs">
+              <span class="text-base-content/60">Speed</span>
+              <select id="player-speed" class="select select-xs">
+                ${[0.5, 0.75, 1, 1.25, 1.5, 2].map((v) =>
+                  `<option value="${v}" ${v === 1 ? 'selected' : ''}>${v}×</option>`).join('')}
+              </select>
+            </label>
+            <label class="label cursor-pointer gap-1 py-0 text-xs">
+              <input id="player-enhance" type="checkbox" class="toggle toggle-primary toggle-xs" />
+              <span class="label-text text-xs">Enhance</span>
+            </label>
+            <span class="ml-auto hidden text-xs text-base-content/40 sm:inline">double-tap sides: ±10s</span>
+          </div>
+        </div>
+        <div class="card-body min-w-0 gap-4">
           <div class="flex flex-wrap items-start justify-between gap-3">
-            <h2 class="card-title text-lg break-all sm:text-xl">${esc(f.name || '—')}</h2>
+            <h2 class="card-title min-w-0 text-lg break-all sm:text-xl">${esc(f.name || '—')}</h2>
             <div class="flex flex-wrap items-center gap-1">${badges.join('')}</div>
           </div>
-
           <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-base-content/60">
-            <span class="inline-flex items-center gap-1">
-              <i data-lucide="user-round" class="size-3.5"></i>
-              ${esc(s.author?.username || 'unknown')}
-            </span>
-            <span class="inline-flex items-center gap-1">
-              <i data-lucide="globe" class="size-3.5"></i>${esc(s.country || '—')}
-            </span>
-            <span class="inline-flex items-center gap-1">
-              <i data-lucide="calendar" class="size-3.5"></i>${esc((s.created_at || '').slice(0, 10) || '—')}
-            </span>
-            <span class="inline-flex items-center gap-1">
-              <i data-lucide="timer" class="size-3.5"></i>${esc(res.elapsed_ms ?? '?')} ms
-            </span>
+            <span class="inline-flex items-center gap-1"><i data-lucide="user-round" class="size-3.5"></i>${esc(s.author?.username || 'unknown')}</span>
+            <span class="inline-flex items-center gap-1"><i data-lucide="globe" class="size-3.5"></i>${esc(s.country || '—')}</span>
+            <span class="inline-flex items-center gap-1"><i data-lucide="calendar" class="size-3.5"></i>${esc((s.created_at || '').slice(0, 10) || '—')}</span>
+            <span class="inline-flex items-center gap-1"><i data-lucide="timer" class="size-3.5"></i>${esc(res.elapsed_ms ?? '?')} ms</span>
           </div>
-
           <div class="stats stats-vertical w-full border border-base-300 bg-base-200 sm:stats-horizontal">
             ${stat('Size', f.size_human || fmtBytes(f.size))}
             ${stat('Duration', f.duration_hms || '—')}
             ${stat('Resolution', f.width && f.height ? `${f.width}×${f.height}` : '—')}
             ${stat('Files', String(s.files_total ?? (res.files || []).length))}
           </div>
-
           <div class="card-actions flex-wrap items-center gap-2">
             <button id="play-btn" class="btn btn-primary btn-sm gap-2">
               <i data-lucide="play" class="size-4"></i> Play stream
             </button>
-            ${proxy.download
-              ? `<a href="${esc(proxy.download)}" class="btn btn-secondary btn-sm gap-2">
-                   <i data-lucide="download" class="size-4"></i> Download
-                 </a>`
-              : ''}
-            ${res.download_url
-              ? `<a href="${esc(res.download_url)}" class="btn btn-accent btn-sm gap-2">
-                   <i data-lucide="zap" class="size-4"></i> Direct file
-                 </a>`
-              : ''}
-            <button id="copy-json" class="btn btn-ghost btn-sm gap-2">
-              <i data-lucide="clipboard-copy" class="size-4"></i> Copy JSON
-            </button>
+            ${proxy.download ? `<a href="${esc(proxy.download)}" class="btn btn-secondary btn-sm gap-2"><i data-lucide="download" class="size-4"></i> Download</a>` : ''}
+            ${res.download_url ? `<a href="${esc(res.download_url)}" class="btn btn-accent btn-sm gap-2"><i data-lucide="zap" class="size-4"></i> Direct file</a>` : ''}
           </div>
+          <p class="text-xs text-base-content/50">Stream quality served: ${esc(stream.quality_served ?? '—')}p — bina sign-in TeraBox max 480p deta hai, isliye 720p/1080p/4K option nahi dikhaya.</p>
         </div>
       </div>
 
-
-      <div class="grid min-w-0 gap-6 lg:grid-cols-3">
-        <div class="card card-border min-w-0 bg-base-100 shadow-sm lg:col-span-2">
-          <div class="card-body p-0">
-            <video id="player" class="aspect-video w-full bg-black" controls playsinline
-                   poster="${esc(thumbUrl)}"></video>
-            <div class="flex flex-wrap items-center gap-2 p-3">
-              <label class="flex items-center gap-1 text-xs">
-                <span class="text-base-content/60">Quality</span>
-                <select id="player-quality" class="select select-xs">
-                  ${[360, 480, 720, 1080].map((q) =>
-                    `<option value="${q}" ${q === Number(stream.quality_served || 480) ? 'selected' : ''}>${q}p</option>`).join('')}
-                </select>
-              </label>
-              <label class="flex items-center gap-1 text-xs">
-                <span class="text-base-content/60">Speed</span>
-                <select id="player-speed" class="select select-xs">
-                  ${[0.5, 0.75, 1, 1.25, 1.5, 2].map((v) =>
-                    `<option value="${v}" ${v === 1 ? 'selected' : ''}>${v}×</option>`).join('')}
-                </select>
-              </label>
-              <span class="ml-auto text-xs text-base-content/40">double-tap sides: ±10s</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="card card-border min-w-0 bg-base-100 shadow-sm">
-          <div class="card-body gap-3">
-            <h3 class="card-title text-base gap-2"><i data-lucide="radio" class="size-4 text-primary"></i> Stream</h3>
-            <div class="space-y-2 text-xs">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-base-content/50">served</span>
-                <span class="font-mono">${esc(stream.quality_served ?? '—')}p</span>
-              </div>
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-base-content/50">segments</span>
-                <span class="font-mono">${esc(stream.segment_count ?? 0)}</span>
-              </div>
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-base-content/50">window</span>
-                <span class="font-mono">${esc(stream.window_seconds ?? '—')}s</span>
-              </div>
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-base-content/50">type</span>
-                <span class="font-mono">HLS · mpegts</span>
-              </div>
-            </div>
-            <div class="divider my-0"></div>
-            <div class="flex flex-col gap-2">
-              <button class="btn btn-outline btn-xs justify-start gap-2" data-copy="${esc(proxy.playlist || '')}">
-                <i data-lucide="copy" class="size-3"></i> copy playlist url
-              </button>
-              <a class="btn btn-outline btn-xs justify-start gap-2" href="${esc(proxy.playlist || '#')}" target="_blank" rel="noreferrer">
-                <i data-lucide="external-link" class="size-3"></i> open .m3u8
-              </a>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div role="tablist" class="tabs tabs-box w-fit bg-base-100">
-        <button role="tab" class="tab tab-active" data-tab="json">JSON</button>
-        <button role="tab" class="tab" data-tab="files">Files (${(res.files || []).length})</button>
-        <button role="tab" class="tab" data-tab="downloads">Download</button>
-      </div>
-
-      <div data-panel="json" class="card border border-base-300 bg-base-100">
-        <div class="card-body">
-          <pre class="max-h-[28rem] w-full max-w-full overflow-auto rounded-box bg-base-300 p-4 text-xs leading-relaxed"><code>${esc(JSON.stringify(res, null, 2))}</code></pre>
-        </div>
-      </div>
-
-      <div data-panel="files" class="card hidden border border-base-300 bg-base-100">
-        <div class="card-body">
-          <div class="overflow-x-auto">
-            <table class="table table-zebra table-sm">
-              <thead><tr><th>Name</th><th>Size</th><th>Duration</th><th>Kind</th></tr></thead>
-              <tbody>${filesRows || '<tr><td colspan="4" class="text-center text-sm text-base-content/50">no files</td></tr>'}</tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      <div data-panel="downloads" class="card hidden border border-base-300 bg-base-100">
-        <div class="card-body gap-3">
-          <h3 class="card-title text-base gap-2"><i data-lucide="download" class="size-4"></i> Download options</h3>
-          <div class="overflow-x-auto">
-            <table class="table table-sm">
-              <tbody>
-                <tr>
-                  <td class="w-40 text-base-content/60">direct dlink</td>
-                  <td class="break-all font-mono text-xs">${res.download_url ? esc(res.download_url) : '<span class="text-base-content/40">gated — needs a signed-in cookie</span>'}</td>
-                </tr>
-                <tr>
-                  <td class="text-base-content/60">stream proxy</td>
-                  <td class="break-all font-mono text-xs">${proxy.download ? esc(proxy.download) : '—'}</td>
-                </tr>
-                <tr>
-                  <td class="text-base-content/60">attempts</td>
-                  <td class="font-mono text-xs">${esc((res.dlink_attempts || []).map((a) => `${a.host?.split('//')[1]}:${a.errno}`).join(', ') || '—')}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <p class="text-xs text-base-content/50">
-            The stream proxy sends the file the session is allowed to see. With a signed-in
-            cookie the direct dlink is the original byte-for-byte file.
-          </p>
-        </div>
+      <div class="card card-border min-w-0 overflow-hidden bg-base-100 shadow-sm">
+        <div id="explorer">${renderExplorer(res)}</div>
       </div>
     </div>`;
 
   icons();
-
-  $('#copy-json')?.addEventListener('click', () => copy(JSON.stringify(lastResult, null, 2), 'JSON copied'));
-  $('#play-btn')?.addEventListener('click', () => play(proxy.playlist));
-  $('#thumb-play')?.addEventListener('click', () => {
-    $('#player')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  const startInline = () => {
+    $('#stage-thumb')?.classList.add('hidden');
+    $('#stage-overlay')?.classList.add('hidden');
+    $('#player')?.classList.remove('hidden');
     play(proxy.playlist);
-  });
+  };
+  $('#play-btn')?.addEventListener('click', startInline);
+  $('#thumb-play')?.addEventListener('click', startInline);
   wirePlayerControls(res);
-  output.querySelectorAll('[data-copy]').forEach((btn) => {
-    btn.addEventListener('click', () => copy(btn.dataset.copy || '', 'Playlist URL copied'));
-  });
-  output.querySelectorAll('[data-tab]').forEach((tab) => {
-    tab.addEventListener('click', () => {
-      output.querySelectorAll('[data-tab]').forEach((t) => t.classList.toggle('tab-active', t === tab));
-      output.querySelectorAll('[data-panel]').forEach((p) => {
-        p.classList.toggle('hidden', p.dataset.panel !== tab.dataset.tab);
+  const wireExplorer = () => {
+    output.querySelectorAll('[data-open-dir]').forEach((row) => {
+      row.addEventListener('click', () => {
+        $('#explorer').innerHTML = renderExplorer(res, row.dataset.openDir);
+        icons(); wireExplorer();
       });
     });
-  });
-
+    output.querySelectorAll('[data-dir]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        $('#explorer').innerHTML = renderExplorer(res, btn.dataset.dir);
+        icons(); wireExplorer();
+      });
+    });
+  };
+  wireExplorer();
   output.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  if (proxy.playlist) play(proxy.playlist);
 }
+
 
 function wirePlayerControls(res) {
   const video = $('#player');
   if (!video) return;
   const key = `teravortex-pos:${res.file?.name || res.query?.surl || 'video'}`;
 
+  $('#player-enhance')?.addEventListener('change', (e) => {
+    // Player-side sharpening only — not a real resolution increase.
+    video.style.filter = e.target.checked ? 'contrast(1.08) saturate(1.15) brightness(1.02)' : '';
+    toast(e.target.checked ? 'Enhance on (sharpen filter)' : 'Enhance off');
+  });
   $('#player-speed')?.addEventListener('change', (e) => {
     video.playbackRate = Number(e.target.value) || 1;
   });
@@ -466,5 +432,11 @@ $('#resolve-form').addEventListener('submit', (event) => {
   resolve($('#link').value.trim());
 });
 
-document.addEventListener('DOMContentLoaded', icons);
+document.addEventListener('DOMContentLoaded', () => {
+  icons();
+  const modal = $('#support-modal');
+  if (modal && typeof modal.showModal === 'function' && !modal.open) {
+    try { modal.showModal(); } catch { /* already open */ }
+  }
+});
 icons();
