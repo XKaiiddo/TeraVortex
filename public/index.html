@@ -33,10 +33,14 @@
     @theme {
       --font-sans: "Lexend", ui-sans-serif, system-ui, sans-serif;
     }
+    html, body { max-width: 100%; overflow-x: hidden; }
+    img, video, pre, table { max-width: 100%; }
+    .mockup-code { max-width: 100%; overflow-x: auto; }
+    .mockup-code pre { min-width: 0; }
   </style>
 </head>
 
-<body class="font-sans bg-base-200 text-base-content antialiased overflow-x-hidden">
+<body class="w-full max-w-full overflow-x-hidden bg-base-200 font-sans text-base-content antialiased">
 
   <!-- ───────────────────────── nav ───────────────────────── -->
   <header class="sticky top-0 z-50 border-b border-base-300 bg-base-100">
@@ -55,7 +59,6 @@
           <li><a href="#features">Features</a></li>
           <li><a href="#api">API</a></li>
           <li><a href="#deploy">Deploy</a></li>
-          <li><a href="#legal">Disclaimer</a></li>
         </ul>
       </div>
       <div class="navbar-end gap-2">
@@ -76,18 +79,18 @@
   <main id="top">
 
     <!-- ───────────────────────── hero + resolver ───────────────────────── -->
-    <section id="resolve" class="relative overflow-hidden">
+    <section id="resolve" class="relative overflow-hidden bg-gradient-to-b from-primary/15 via-base-200 to-base-200">
       <div class="pointer-events-none absolute -left-32 -top-32 size-96 rounded-full bg-primary/20 blur-3xl"></div>
       <div class="pointer-events-none absolute -right-24 top-24 size-80 rounded-full bg-secondary/20 blur-3xl"></div>
 
       <div class="relative mx-auto w-full max-w-5xl px-4 pb-14 pt-10 text-center sm:pt-24">
-        <div class="badge badge-primary badge-outline badge-sm mb-5 gap-1">
+        <div class="badge badge-primary badge-soft badge-sm mb-5 gap-1 shadow-sm">
           <i data-lucide="sparkles" class="size-3"></i> every terabox mirror, one endpoint
         </div>
 
         <h1 class="text-3xl font-bold leading-tight tracking-tight sm:text-6xl">
           TeraBox links in.<br class="hidden sm:block" />
-          <span class="text-primary">Stream and JSON out.</span>
+          <span class="bg-gradient-to-r from-primary via-secondary to-accent bg-clip-text text-transparent">Stream and JSON out.</span>
         </h1>
 
         <p class="mx-auto mt-5 max-w-2xl text-base text-base-content/70 sm:text-lg">
@@ -104,13 +107,13 @@
               <span class="label-text-alt text-base-content/50">/s/… · ?surl=… · bare token</span>
             </label>
 
-            <div class="join join-vertical w-full sm:join-horizontal">
-              <span class="join-item hidden items-center border border-base-300 bg-base-200 px-3 sm:flex">
-                <i data-lucide="link" class="size-4 text-base-content/60"></i>
-              </span>
-              <input id="link" name="link" type="text" autocomplete="off" spellcheck="false"
-                     class="input input-bordered join-item w-full min-w-0 flex-1 font-mono text-sm"
-                     placeholder="https://terasharefile.com/s/XXXXXXXXXXXXXX" />
+            <div class="join join-vertical w-full max-w-full sm:join-horizontal">
+              <label class="input input-primary join-item w-full min-w-0 flex-1">
+                <i data-lucide="link" class="size-4 shrink-0 opacity-50"></i>
+                <input id="link" name="link" type="text" autocomplete="off" spellcheck="false"
+                       class="min-w-0 grow font-mono text-sm"
+                       placeholder="https://terasharefile.com/s/XXXXXXXXXXXXXX" />
+              </label>
               <button id="resolve-btn" type="submit" class="btn btn-primary join-item gap-2">
                 <span id="resolve-btn-label">Resolve</span>
                 <i id="resolve-btn-icon" data-lucide="arrow-right" class="size-4"></i>
@@ -120,7 +123,7 @@
             <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
               <label class="flex items-center gap-2 text-sm">
                 <span class="text-base-content/60">Quality</span>
-                <select id="quality" class="select select-bordered select-sm w-28">
+                <select id="quality" class="select select-primary select-sm w-28">
                   <option value="480" selected>480p</option>
                   <option value="360">360p</option>
                   <option value="720">720p</option>
@@ -130,12 +133,12 @@
               </label>
 
               <label class="label cursor-pointer gap-2 py-0">
-                <input id="recursive" type="checkbox" class="checkbox checkbox-sm checkbox-primary" />
+                <input id="recursive" type="checkbox" class="toggle toggle-primary toggle-sm" />
                 <span class="label-text text-sm">Walk subfolders</span>
               </label>
 
               <label class="label cursor-pointer gap-2 py-0">
-                <input id="want-dlink" type="checkbox" class="checkbox checkbox-sm checkbox-primary" checked />
+                <input id="want-dlink" type="checkbox" class="toggle toggle-primary toggle-sm" checked />
                 <span class="label-text text-sm">Ask for direct link</span>
               </label>
 
@@ -154,18 +157,18 @@
           </div>
         </form>
 
-        <div class="mt-10 grid grid-cols-3 gap-2 text-center sm:gap-4">
-          <div>
-            <div class="text-2xl font-semibold">30+</div>
-            <div class="text-xs text-base-content/50">mirror domains</div>
+        <div class="stats mx-auto mt-10 w-full max-w-xl border border-base-300 bg-base-100/80 shadow-lg backdrop-blur">
+          <div class="stat min-w-0 px-2 py-4 sm:px-4">
+            <div class="stat-value text-primary text-xl sm:text-3xl">30+</div>
+            <div class="stat-desc">mirror domains</div>
           </div>
-          <div>
-            <div class="text-2xl font-semibold">4</div>
-            <div class="text-xs text-base-content/50">stream qualities</div>
+          <div class="stat min-w-0 px-2 py-4 sm:px-4">
+            <div class="stat-value text-secondary text-xl sm:text-3xl">4</div>
+            <div class="stat-desc">stream qualities</div>
           </div>
-          <div>
-            <div class="text-2xl font-semibold">0</div>
-            <div class="text-xs text-base-content/50">runtime deps</div>
+          <div class="stat min-w-0 px-2 py-4 sm:px-4">
+            <div class="stat-value text-accent text-xl sm:text-3xl">0</div>
+            <div class="stat-desc">runtime deps</div>
           </div>
         </div>
       </div>
@@ -186,7 +189,7 @@
         </div>
 
         <div class="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          <div class="card border border-base-300 bg-base-100">
+          <div class="card card-border min-w-0 bg-base-100 shadow-sm transition-shadow hover:shadow-xl">
             <div class="card-body gap-3">
               <div class="grid size-10 place-items-center rounded-lg bg-primary/15 text-primary">
                 <i data-lucide="scan-text" class="size-5"></i>
@@ -199,7 +202,7 @@
             </div>
           </div>
 
-          <div class="card border border-base-300 bg-base-100">
+          <div class="card card-border min-w-0 bg-base-100 shadow-sm transition-shadow hover:shadow-xl">
             <div class="card-body gap-3">
               <div class="grid size-10 place-items-center rounded-lg bg-secondary/15 text-secondary">
                 <i data-lucide="folder-tree" class="size-5"></i>
@@ -212,7 +215,7 @@
             </div>
           </div>
 
-          <div class="card border border-base-300 bg-base-100">
+          <div class="card card-border min-w-0 bg-base-100 shadow-sm transition-shadow hover:shadow-xl">
             <div class="card-body gap-3">
               <div class="grid size-10 place-items-center rounded-lg bg-accent/15 text-accent">
                 <i data-lucide="radio" class="size-5"></i>
@@ -225,7 +228,7 @@
             </div>
           </div>
 
-          <div class="card border border-base-300 bg-base-100">
+          <div class="card card-border min-w-0 bg-base-100 shadow-sm transition-shadow hover:shadow-xl">
             <div class="card-body gap-3">
               <div class="grid size-10 place-items-center rounded-lg bg-info/15 text-info">
                 <i data-lucide="file-json-2" class="size-5"></i>
@@ -239,7 +242,7 @@
             </div>
           </div>
 
-          <div class="card border border-base-300 bg-base-100">
+          <div class="card card-border min-w-0 bg-base-100 shadow-sm transition-shadow hover:shadow-xl">
             <div class="card-body gap-3">
               <div class="grid size-10 place-items-center rounded-lg bg-warning/15 text-warning">
                 <i data-lucide="gauge" class="size-5"></i>
@@ -252,7 +255,7 @@
             </div>
           </div>
 
-          <div class="card border border-base-300 bg-base-100">
+          <div class="card card-border min-w-0 bg-base-100 shadow-sm transition-shadow hover:shadow-xl">
             <div class="card-body gap-3">
               <div class="grid size-10 place-items-center rounded-lg bg-success/15 text-success">
                 <i data-lucide="container" class="size-5"></i>
@@ -275,7 +278,7 @@
           <div class="max-w-2xl">
             <h2 class="text-3xl font-bold sm:text-4xl">JSON API</h2>
             <p class="mt-4 text-base-content/70">
-              Same origin as this page. CORS open. Every response is JSON except the
+              Same origin as this page. Every response is JSON except the
               playlist, the segment proxy and the download stream.
             </p>
           </div>
@@ -326,6 +329,11 @@
               </tr>
               <tr>
                 <td><span class="badge badge-success badge-sm font-sans">GET</span></td>
+                <td>/api/thumbnail?u=…</td>
+                <td class="hidden md:table-cell font-sans text-sm text-base-content/70">poster image proxy</td>
+              </tr>
+              <tr>
+                <td><span class="badge badge-success badge-sm font-sans">GET</span></td>
                 <td>/api/download?t=…</td>
                 <td class="hidden md:table-cell font-sans text-sm text-base-content/70">attachment stream</td>
               </tr>
@@ -338,31 +346,33 @@
           </table>
         </div>
 
-        <div class="mt-8 grid gap-6 lg:grid-cols-2">
-          <div class="card border border-base-300 bg-base-100">
+        <div class="mt-8 grid min-w-0 gap-6 lg:grid-cols-2">
+          <div class="card card-border min-w-0 bg-base-100 shadow-sm transition-shadow hover:shadow-xl">
             <div class="card-body gap-3">
               <h3 class="card-title text-base gap-2">
                 <i data-lucide="terminal" class="size-4 text-primary"></i> curl
               </h3>
-              <div class="mockup-code text-xs">
-                <pre data-prefix="$"><code>curl -s https://your-app.vercel.app/api/resolve \
-  --get --data-urlencode "url=https://terasharefile.com/s/XXXXXXXXXXXXXX" | jq</code></pre>
+              <div class="mockup-code w-full max-w-full overflow-x-auto text-xs">
+                <pre data-prefix="$"><code>curl -s your-app.vercel.app/api/resolve \</code></pre>
+                <pre data-prefix=" "><code>  --get --data-urlencode \</code></pre>
+                <pre data-prefix=" "><code>  "url=https://terasharefile.com/s/XXXX" | jq</code></pre>
               </div>
-              <div class="mockup-code text-xs">
-                <pre data-prefix="$"><code># POST with options
-curl -s https://your-app.vercel.app/api/resolve \
-  -H 'content-type: application/json' \
-  -d '{"url":"https://terasharefile.com/s/XXXX…","quality":480,"recursive":true}' | jq .success</code></pre>
+              <div class="mockup-code w-full max-w-full overflow-x-auto text-xs">
+                <pre data-prefix="$"><code># POST with options</code></pre>
+                <pre data-prefix="$"><code>curl -s your-app.vercel.app/api/resolve \</code></pre>
+                <pre data-prefix=" "><code>  -H 'content-type: application/json' \</code></pre>
+                <pre data-prefix=" "><code>  -d '{"url":"https://terasharefile.com/s/XXXX",</code></pre>
+                <pre data-prefix=" "><code>       "quality":480}' | jq .success</code></pre>
               </div>
             </div>
           </div>
 
-          <div class="card border border-base-300 bg-base-100">
+          <div class="card card-border min-w-0 bg-base-100 shadow-sm transition-shadow hover:shadow-xl">
             <div class="card-body gap-3">
               <h3 class="card-title text-base gap-2">
                 <i data-lucide="code-2" class="size-4 text-secondary"></i> fetch
               </h3>
-              <div class="mockup-code text-xs">
+              <div class="mockup-code w-full max-w-full overflow-x-auto text-xs">
                 <pre data-prefix="1"><code>const r = await fetch("/api/resolve", {</code></pre>
                 <pre data-prefix="2"><code>  method: "POST",</code></pre>
                 <pre data-prefix="3"><code>  headers: { "content-type": "application/json" },</code></pre>
@@ -375,12 +385,12 @@ curl -s https://your-app.vercel.app/api/resolve \
           </div>
         </div>
 
-        <div class="mt-8 card border border-base-300 bg-base-100">
-          <div class="card-body">
+        <div class="card card-border mt-8 min-w-0 bg-base-100 shadow-sm">
+          <div class="card-body min-w-0">
             <h3 class="card-title text-base gap-2">
               <i data-lucide="list-tree" class="size-4 text-accent"></i> response shape
             </h3>
-            <div class="mockup-code mt-2 max-h-96 overflow-auto text-xs">
+            <div class="mockup-code mt-2 max-h-96 w-full max-w-full overflow-auto text-xs">
 <pre><code>{
   "status": 200,
   "success": true,
@@ -421,11 +431,11 @@ curl -s https://your-app.vercel.app/api/resolve \
           dependencies.
         </p>
 
-        <div class="mt-10 grid gap-6 lg:grid-cols-2">
-          <div class="card border border-base-300 bg-base-100">
+        <div class="mt-10 grid min-w-0 gap-6 lg:grid-cols-2">
+          <div class="card card-border min-w-0 bg-base-100 shadow-sm transition-shadow hover:shadow-xl">
             <div class="card-body gap-3">
               <h3 class="card-title text-base gap-2"><i data-lucide="laptop" class="size-4 text-primary"></i> Local</h3>
-              <div class="mockup-code text-xs">
+              <div class="mockup-code w-full max-w-full overflow-x-auto text-xs">
                 <pre data-prefix="$"><code>git clone https://github.com/XKaiiddo/TeraVortex.git</code></pre>
                 <pre data-prefix="$"><code>cd TeraVortex</code></pre>
                 <pre data-prefix="$"><code>npm start</code></pre>
@@ -437,10 +447,10 @@ curl -s https://your-app.vercel.app/api/resolve \
             </div>
           </div>
 
-          <div class="card border border-base-300 bg-base-100">
+          <div class="card card-border min-w-0 bg-base-100 shadow-sm transition-shadow hover:shadow-xl">
             <div class="card-body gap-3">
               <h3 class="card-title text-base gap-2"><i data-lucide="cloud" class="size-4 text-secondary"></i> Vercel / Netlify</h3>
-              <div class="mockup-code text-xs">
+              <div class="mockup-code w-full max-w-full overflow-x-auto text-xs">
                 <pre data-prefix="1"><code># Vercel — no build step</code></pre>
                 <pre data-prefix="2"><code>vercel deploy --prod</code></pre>
                 <pre data-prefix="3"><code></code></pre>
@@ -456,28 +466,6 @@ curl -s https://your-app.vercel.app/api/resolve \
       </div>
     </section>
 
-    <!-- ───────────────────────── legal ───────────────────────── -->
-    <section id="legal" class="border-t border-base-300">
-      <div class="mx-auto max-w-6xl px-4 py-20">
-        <div role="alert" class="alert alert-warning items-start">
-          <i data-lucide="scale" class="size-5 shrink-0"></i>
-          <div>
-            <h3 class="font-semibold">Educational use only</h3>
-            <p class="mt-2 text-sm">
-              TeraVortex is a research and interoperability project. It exists to study how a
-              public file-sharing front end signs and serves its own streams, and to show a
-              clean API design around it. Use it only on shares you own or that were shared
-              with you publicly. Do not use it to redistribute copyrighted material, to
-              defeat access controls, or to hammer a provider's infrastructure. You are
-              responsible for what you resolve and download.
-            </p>
-            <p class="mt-2 text-sm">
-              No warranty. No affiliation with TeraBox, Flextech, or any mirror domain.
-            </p>
-          </div>
-        </div>
-      </div>
-    </section>
   </main>
 
   <!-- ───────────────────────── footer ───────────────────────── -->
@@ -485,7 +473,7 @@ curl -s https://your-app.vercel.app/api/resolve \
     <div class="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-10 sm:flex-row sm:items-center sm:justify-between">
       <div class="flex items-center gap-2 text-sm text-base-content/60">
         <i data-lucide="orbit" class="size-4 text-primary"></i>
-        TeraVortex · built for learning, not for piracy.
+        TeraVortex · every mirror, one endpoint.
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <a class="btn btn-ghost btn-xs gap-1" href="#api"><i data-lucide="braces" class="size-3"></i> API</a>

@@ -196,10 +196,11 @@ Base URL: `http://localhost:3000` locally, or your deployment origin.
 | `GET` | `/api/resolve?url=…&quality=480` | same, for curl |
 | `GET` | `/api/playlist.m3u8?t=…` | HLS playlist, segments rewritten |
 | `GET` | `/api/segment?u=…` | one media segment (bytes) |
+| `GET` | `/api/thumbnail?u=…` | poster image proxy (allowlisted hosts) |
 | `GET` | `/api/download?t=…` | attachment stream |
 | `GET` | `/api/formats` | quality map + anonymous limits |
 
-CORS is open (`Access-Control-Allow-Origin: *`), and `OPTIONS` is answered.
+CORS is same-origin by default (`CORS_ORIGIN` to allow others), and `OPTIONS` is answered.
 
 ### `POST /api/resolve`
 
@@ -342,7 +343,7 @@ the original file byte-for-byte, and 720p+ becomes available.
 ```text
 TeraVortex/
 ├── public/                    # DaisyUI + Lexend + Lucide landing page
-│   ├── index.html             # hero, player, API docs, disclaimer
+│   ├── index.html             # hero, player, API docs
 │   ├── app.js                 # resolver UI, HLS player, tabs, toasts
 │   └── favicon.svg
 ├── lib/
@@ -463,11 +464,23 @@ preflight).
 </p>
 
 
-## 🔒 Security notes (v1.2.0)
+## 🛠️ Project Instructions
+
+### UI & Styling
+- Use Tailwind CSS and daisyUI components for UI elements.
+- Query the `daisyui-blueprint` (or `daisyui-github`) MCP server before writing custom component markup to match current daisyUI classes and patterns.
+- daisyUI skill: `npx skills add saadeghi/daisyui`
+
+### Commands
+- Install dependencies: `npm install`
+- Run dev server: `npm run dev`
+- Run tests: `npm test`
+
+## 🔒 Security notes (v1.3.0)
 
 - Stream tokens are HMAC-signed and expire (`TOKEN_TTL_S`, default 1 h). Set
   `TOKEN_SECRET` in production/serverless so tokens verify across instances.
-- `/api/segment` only proxies TeraBox mirror/CDN hosts (SSRF allowlist),
+- `/api/segment` and `/api/thumbnail` only proxy TeraBox mirror/CDN hosts (SSRF allowlist; thumbnails image-only, 5 MB cap),
   streams with a size cap (`MAX_SEGMENT_MB`), and forwards `Range` (206).
 - The `ndus` cookie is accepted only in a POST body, never via `?cookie=`.
 - `/api/resolve` is per-IP rate limited (`RATE_LIMIT_PER_MIN`, default 30,

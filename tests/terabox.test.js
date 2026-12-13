@@ -490,7 +490,8 @@ test('GET /api returns the endpoint index', async () => {
   assert.equal(data.name, 'TeraVortex API');
   assert.ok(data.endpoints.some((e) => e.path === '/api/resolve'));
   assert.ok(data.quality.includes(480));
-  assert.match(data.disclaimer, /Educational/i);
+  assert.equal(data.disclaimer, undefined);
+  assert.ok(data.endpoints.some((e) => e.path.startsWith('/api/thumbnail')));
 });
 
 test('GET /api/health is cheap and green', async () => {

@@ -70,3 +70,13 @@ test('route: resolve rate limit returns 429 + Retry-After', async () => {
   assert.equal(last.status, 429);
   assert.ok(Number(last.headers['retry-after']) >= 1);
 });
+
+test('route: /api/thumbnail refuses non-allowlisted host without fetching', async () => {
+  const out = await route({
+    method: 'GET', path: '/api/thumbnail',
+    query: { u: b64('https://evil.example.com/x.jpg') },
+    headers: {}, origin: 'http://localhost:3000',
+  });
+  assert.equal(out.status, 403);
+  assert.equal(isAllowedSegmentUrl('https://data.terabox.com/thumbnail/abc'), true);
+});

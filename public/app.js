@@ -31,7 +31,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
 function toast(message, kind = 'info') {
   const el = document.createElement('div');
-  el.className = `alert alert-${kind} shadow-lg text-sm`;
+  const tones = {
+    info: 'bg-neutral text-neutral-content',
+    success: 'bg-success text-success-content',
+    warning: 'bg-warning text-warning-content',
+    error: 'bg-error text-error-content',
+  };
+  el.className = `rounded-box px-4 py-3 shadow-lg text-sm ${tones[kind] || tones.info}`;
   el.innerHTML = `<span>${esc(message)}</span>`;
   toasts.appendChild(el);
   setTimeout(() => el.remove(), 4500);
@@ -81,7 +87,7 @@ function renderError(res, link) {
       <div class="card-body gap-3">
         <div class="flex items-center gap-3">
           <span class="grid size-10 place-items-center rounded-lg bg-error/15 text-error">
-            <i data-lucide="triangle-alert" class="size-5"></i>
+            <i data-lucide="circle-x" class="size-5"></i>
           </span>
           <div>
             <h2 class="card-title text-base">Could not resolve that link</h2>
@@ -89,9 +95,9 @@ function renderError(res, link) {
           </div>
           <span class="badge badge-error badge-outline ml-auto">${esc(res.status ?? '?')}</span>
         </div>
-        <div class="alert alert-error text-sm">
-          <span>${esc(res.error?.message || res.error?.errmsg || 'unknown error')}</span>
-        </div>
+        <p class="rounded-box bg-error/10 px-4 py-3 text-sm text-error">
+          ${esc(res.error?.message || res.error?.errmsg || 'unknown error')}
+        </p>
         <p class="text-xs text-base-content/50">${errorHint(res)}</p>
       </div>
     </div>`;
@@ -112,47 +118,24 @@ function renderResult(res) {
   const stream = res.stream || {};
   const proxy = res.proxy || {};
 
-  const thumb = f.thumbnail
-    ? `<img src="${esc(f.thumbnail)}" alt="" class="h-full w-full object-cover" loading="lazy" />`
-    : `<div class="grid h-full w-full place-items-center bg-base-300 text-base-content/40">
-         <i data-lucide="film" class="size-10"></i>
-       </div>`;
+  const thumbUrl = proxy.thumbnail || f.thumbnail || '';
+  const thumb = `
+    ${thumbUrl
+      ? `<img src="${esc(thumbUrl)}" alt="" class="h-full w-full object-cover" loading="lazy"
+              onerror="this.remove()" />`
+      : ''}
+    <span class="absolute inset-0 grid place-items-center bg-gradient-to-t from-black/50 via-transparent to-black/10">
+      <button id="thumb-play" type="button" aria-label="Play video"
+              class="btn btn-primary btn-circle btn-lg shadow-2xl transition-transform hover:scale-110">
+        <i data-lucide="play" class="size-7"></i>
+      </button>
+    </span>`;
 
   const badges = [];
   if (res.status === 200) badges.push(`<span class="badge badge-success badge-sm gap-1"><i data-lucide="check" class="size-3"></i>200</span>`);
   if (f.category_name) badges.push(`<span class="badge badge-ghost badge-sm">${esc(f.category_name)}</span>`);
   if (stream.quality_served) badges.push(`<span class="badge badge-primary badge-sm">${esc(stream.quality_served)}p</span>`);
   if (f.is_dir) badges.push(`<span class="badge badge-info badge-sm">folder</span>`);
-
-  const alerts = [];
-  if (res.verify_required) {
-    alerts.push(`
-      <div role="alert" class="alert alert-warning text-sm items-start">
-        <i data-lucide="shield-alert" class="size-4 shrink-0 mt-0.5"></i>
-        <div>
-          <b>Direct link is captcha-gated.</b>
-          <code class="font-mono text-xs">/share/download</code> answered
-          <code class="font-mono text-xs">errno ${esc(res.download_error?.errno)} · ${esc(res.download_error?.errmsg)}</code>.
-          A signed-in <code class="font-mono text-xs">ndus</code> cookie unlocks it — pass
-          <code class="font-mono text-xs">--cookie</code> locally or the <code class="font-mono text-xs">cookie</code> field in <code class="font-mono text-xs">/api/resolve</code>.
-          The stream proxy below still works.
-        </div>
-      </div>`);
-  }
-  if (stream.anonymous_preview) {
-    alerts.push(`
-      <div role="alert" class="alert alert-info text-sm items-start">
-        <i data-lucide="info" class="size-4 shrink-0 mt-0.5"></i>
-        <div>
-          Anonymous sessions get one <b>~${esc(stream.window_seconds ?? 30)}s window</b> per playlist
-          (${esc(stream.segment_count ?? 0)} segments of a ${esc(f.duration_hms || 'longer')} file).
-          Short clips download whole; longer ones need a signed-in cookie.
-        </div>
-      </div>`);
-  }
-  if (stream.note) {
-    alerts.push(`<div role="alert" class="alert text-sm items-start"><i data-lucide="gauge" class="size-4 shrink-0 mt-0.5"></i><div>${esc(stream.note)}</div></div>`);
-  }
 
   const filesRows = (res.files || []).map((x) => `
     <tr>
@@ -163,9 +146,9 @@ function renderResult(res) {
     </tr>`).join('');
 
   output.innerHTML = `
-    <div class="space-y-6">
+    <div class="min-w-0 space-y-6">
       <div class="card overflow-hidden border border-base-300 bg-base-100 shadow-2xl lg:card-side">
-        <figure class="relative h-56 shrink-0 overflow-hidden bg-base-300 lg:h-72 lg:w-80">${thumb}</figure>
+        <figure class="relative h-56 w-full shrink-0 overflow-hidden bg-base-300 sm:h-64 lg:h-72 lg:w-80">${thumb}</figure>
         <div class="card-body gap-4">
           <div class="flex flex-wrap items-start justify-between gap-3">
             <h2 class="card-title text-lg break-all sm:text-xl">${esc(f.name || '—')}</h2>
@@ -216,24 +199,23 @@ function renderResult(res) {
         </div>
       </div>
 
-      ${alerts.join('')}
 
-      <div class="grid gap-6 lg:grid-cols-3">
-        <div class="card border border-base-300 bg-base-100 lg:col-span-2">
+      <div class="grid min-w-0 gap-6 lg:grid-cols-3">
+        <div class="card card-border min-w-0 bg-base-100 shadow-sm lg:col-span-2">
           <div class="card-body p-0">
             <video id="player" class="aspect-video w-full bg-black" controls playsinline
-                   poster="${esc(f.thumbnail || '')}"></video>
+                   poster="${esc(thumbUrl)}"></video>
             <div class="flex flex-wrap items-center gap-2 p-3">
               <label class="flex items-center gap-1 text-xs">
                 <span class="text-base-content/60">Quality</span>
-                <select id="player-quality" class="select select-bordered select-xs">
+                <select id="player-quality" class="select select-xs">
                   ${[360, 480, 720, 1080].map((q) =>
                     `<option value="${q}" ${q === Number(stream.quality_served || 480) ? 'selected' : ''}>${q}p</option>`).join('')}
                 </select>
               </label>
               <label class="flex items-center gap-1 text-xs">
                 <span class="text-base-content/60">Speed</span>
-                <select id="player-speed" class="select select-bordered select-xs">
+                <select id="player-speed" class="select select-xs">
                   ${[0.5, 0.75, 1, 1.25, 1.5, 2].map((v) =>
                     `<option value="${v}" ${v === 1 ? 'selected' : ''}>${v}×</option>`).join('')}
                 </select>
@@ -243,7 +225,7 @@ function renderResult(res) {
           </div>
         </div>
 
-        <div class="card border border-base-300 bg-base-100">
+        <div class="card card-border min-w-0 bg-base-100 shadow-sm">
           <div class="card-body gap-3">
             <h3 class="card-title text-base gap-2"><i data-lucide="radio" class="size-4 text-primary"></i> Stream</h3>
             <div class="space-y-2 text-xs">
@@ -277,7 +259,7 @@ function renderResult(res) {
         </div>
       </div>
 
-      <div role="tablist" class="tabs tabs-boxed w-fit bg-base-100">
+      <div role="tablist" class="tabs tabs-box w-fit bg-base-100">
         <button role="tab" class="tab tab-active" data-tab="json">JSON</button>
         <button role="tab" class="tab" data-tab="files">Files (${(res.files || []).length})</button>
         <button role="tab" class="tab" data-tab="downloads">Download</button>
@@ -285,7 +267,7 @@ function renderResult(res) {
 
       <div data-panel="json" class="card border border-base-300 bg-base-100">
         <div class="card-body">
-          <pre class="max-h-[28rem] overflow-auto rounded-box bg-base-300 p-4 text-xs leading-relaxed"><code>${esc(JSON.stringify(res, null, 2))}</code></pre>
+          <pre class="max-h-[28rem] w-full max-w-full overflow-auto rounded-box bg-base-300 p-4 text-xs leading-relaxed"><code>${esc(JSON.stringify(res, null, 2))}</code></pre>
         </div>
       </div>
 
@@ -333,6 +315,10 @@ function renderResult(res) {
 
   $('#copy-json')?.addEventListener('click', () => copy(JSON.stringify(lastResult, null, 2), 'JSON copied'));
   $('#play-btn')?.addEventListener('click', () => play(proxy.playlist));
+  $('#thumb-play')?.addEventListener('click', () => {
+    $('#player')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    play(proxy.playlist);
+  });
   wirePlayerControls(res);
   output.querySelectorAll('[data-copy]').forEach((btn) => {
     btn.addEventListener('click', () => copy(btn.dataset.copy || '', 'Playlist URL copied'));
