@@ -90,3 +90,54 @@ test('cookie: encrypted in token, roundtrip, tamper rejected', () => {
   assert.equal(encryptCookie(null), undefined);
   assert.equal(decryptCookie(undefined), null);
 });
+
+import { normalizeNdus, TeraboxClient } from '../lib/terabox.js';
+import { totalSegmentBytes, assembleSegmentStream } from '../lib/app.js';
+
+test('cookie: paste formats normalize to bare ndus value', () => {
+  assert.equal(normalizeNdus('abc123'), 'abc123');
+  assert.equal(normalizeNdus('ndus=abc123'), 'abc123');
+  assert.equal(normalizeNdus('browserid=x; ndus=abc123; lang=en'), 'abc123');
+  assert.equal(normalizeNdus('Cookie: ndus=abc123;'), 'abc123');
+  assert.equal(normalizeNdus('  "abc123" '), 'abc123');
+  assert.equal(normalizeNdus(''), null);
+  assert.equal(normalizeNdus(null), null);
+});
+
+test('cookie: session ndus forwarded and never overwritten by upstream', async () => {
+  const seen = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, opts) => {
+    seen.push(opts.headers.Cookie || '');
+    return new Response('{}', {
+      status: 200,
+      headers: { 'content-type': 'application/json', 'set-cookie': 'ndus=ANON; Path=/' },
+    });
+  };
+  try {
+    const client = new TeraboxClient({ delay: 0, retries: 1 });
+    client.setNdus('ndus=MYSESSION');
+    await client.request('GET', 'https://www.terabox.com/share/mediameta');
+    await client.request('GET', 'https://www.terabox.com/share/streaming');
+    assert.ok(seen[0].includes('ndus=MYSESSION'), seen[0]);
+    assert.ok(seen[1].includes('ndus=MYSESSION'), seen[1]);
+    assert.ok(!seen[1].includes('ANON'), seen[1]);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('download: 300-segment playlist assembled fully, failed segment retried', async () => {
+  const segments = Array.from({ length: 300 }, (_, i) =>
+    `https://d.terabox.app/seg${i}.ts?len=1000`);
+  assert.equal(totalSegmentBytes(segments), 300000);
+  assert.equal(totalSegmentBytes([...segments, 'https://d.terabox.app/x.ts']), null);
+  let flaked = false;
+  const fetchOne = async (seg) => {
+    if (seg.includes('seg7.ts') && !flaked) { flaked = true; return { ok: false, body: [] }; }
+    return { ok: true, body: [Buffer.alloc(1000, 1)] };
+  };
+  let total = 0;
+  for await (const chunk of assembleSegmentStream(segments, fetchOne)) total += chunk.length;
+  assert.equal(total, 300000);
+});
