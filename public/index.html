@@ -53,10 +53,34 @@
     .mockup-code { overflow-x: auto; }
     .mockup-code pre { min-width: 0; }
     .input input, .input input::placeholder { font-size: 1rem; line-height: 1.5rem; }
-    :root { --plyr-color-main: oklch(0.55 0.25 290); }
+    :root {
+      --plyr-color-main: oklch(0.55 0.25 290);
+      --plyr-range-track-height: 6px;
+      --plyr-range-thumb-height: 16px;
+      --plyr-range-thumb-width: 16px;
+    }
     .plyr { height: 100%; width: 100%; }
     .plyr__video-wrapper { height: 100%; }
     .plyr video { height: 100%; object-fit: contain; }
+    .plyr__controls { gap: 2px; }
+    .plyr__controls .plyr__control { min-width: 44px; min-height: 44px; }
+    .plyr__control--overlaid { width: 72px; height: 72px; }
+    /* Mobile / touch: one simple bar — progress on its own full-width row
+       above play, time, settings and fullscreen. Nothing overlaps. */
+    @media (max-width: 640px), (pointer: coarse) and (max-width: 900px) {
+      .plyr__controls { flex-wrap: wrap; padding: 10px 8px 8px; }
+      .plyr__progress__container { order: -1; flex: 1 1 100%; margin: 0 2px 2px; }
+      .plyr__progress input[type="range"] { height: 28px; }
+      .plyr__time { font-size: 13px; padding: 0 2px; white-space: nowrap; }
+      .plyr__tooltip { display: none !important; }
+      .plyr__volume,
+      .plyr__controls [data-plyr="restart"],
+      .plyr__controls [data-plyr="rewind"],
+      .plyr__controls [data-plyr="fast-forward"],
+      .plyr__controls [data-plyr="pip"],
+      .plyr__controls [data-plyr="airplay"],
+      .plyr__controls [data-plyr="captions"] { display: none !important; }
+    }
   </style>
 </head>
 

@@ -361,31 +361,36 @@ function renderResult(res) {
             <video id="player" class="absolute inset-0 hidden h-full w-full bg-black" controls playsinline
                    poster="${esc(thumbUrl)}"></video>
           </figure>
-          <div class="flex flex-wrap items-center gap-2 bg-base-200 px-3 py-2">
-            <label class="flex items-center gap-1 text-xs">
-              <span class="text-base-content/60">Quality</span>
-              <select id="player-quality" class="select select-xs">
-                ${qualityOptions(res).map((q, i, arr) =>
-                  `<option value="${q}" ${q === Number(stream.quality_served || arr[arr.length - 1]) ? 'selected' : ''}>${q}p${i === arr.length - 1 ? ' (max)' : ''}</option>`).join('')}
-              </select>
-            </label>
-            <label class="flex items-center gap-1 text-xs">
-              <span class="text-base-content/60">Speed</span>
-              <select id="player-speed" class="select select-xs">
-                ${[0.5, 0.75, 1, 1.25, 1.5, 2].map((v) =>
-                  `<option value="${v}" ${v === 1 ? 'selected' : ''}>${v}×</option>`).join('')}
-              </select>
-            </label>
-            <label class="label cursor-pointer gap-1 py-0 text-xs">
-              <input id="player-enhance" type="checkbox" class="toggle toggle-primary toggle-xs" />
-              <span class="label-text text-xs">Enhance</span>
-            </label>
-            <span class="ml-auto flex items-center gap-1">
-              <button type="button" data-skip="-20" class="btn btn-ghost btn-xs" title="Back 20 seconds">−20s</button>
-              <button type="button" data-skip="-10" class="btn btn-ghost btn-xs" title="Back 10 seconds">−10s</button>
-              <button type="button" data-skip="10" class="btn btn-ghost btn-xs" title="Forward 10 seconds">+10s</button>
-              <button type="button" data-skip="20" class="btn btn-ghost btn-xs" title="Forward 20 seconds">+20s</button>
-            </span>
+          <div class="space-y-3 bg-base-200 p-3">
+            <div class="grid grid-cols-4 gap-2">
+              <button type="button" data-skip="-20" class="btn btn-outline h-11 min-h-11 gap-1 px-1 text-sm font-semibold" aria-label="Back 20 seconds"><i data-lucide="rotate-ccw" class="size-4"></i>20s</button>
+              <button type="button" data-skip="-10" class="btn btn-outline h-11 min-h-11 gap-1 px-1 text-sm font-semibold" aria-label="Back 10 seconds"><i data-lucide="rotate-ccw" class="size-4"></i>10s</button>
+              <button type="button" data-skip="10" class="btn btn-outline h-11 min-h-11 gap-1 px-1 text-sm font-semibold" aria-label="Forward 10 seconds">10s<i data-lucide="rotate-cw" class="size-4"></i></button>
+              <button type="button" data-skip="20" class="btn btn-outline h-11 min-h-11 gap-1 px-1 text-sm font-semibold" aria-label="Forward 20 seconds">20s<i data-lucide="rotate-cw" class="size-4"></i></button>
+            </div>
+            <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              <label class="block">
+                <span class="mb-1 block text-xs font-semibold text-base-content/70">Quality</span>
+                <select id="player-quality" class="select h-11 min-h-11 w-full text-base">
+                  ${qualityOptions(res).map((q, i, arr) =>
+                    `<option value="${q}" ${q === Number(stream.quality_served || arr[arr.length - 1]) ? 'selected' : ''}>${q}p${i === arr.length - 1 ? ' (max)' : ''}</option>`).join('')}
+                </select>
+              </label>
+              <label class="block">
+                <span class="mb-1 block text-xs font-semibold text-base-content/70">Speed</span>
+                <select id="player-speed" class="select h-11 min-h-11 w-full text-base">
+                  ${[0.5, 0.75, 1, 1.25, 1.5, 2].map((v) =>
+                    `<option value="${v}" ${v === 1 ? 'selected' : ''}>${v}×</option>`).join('')}
+                </select>
+              </label>
+              <label class="col-span-2 block sm:col-span-1">
+                <span class="mb-1 block text-xs font-semibold text-base-content/70">Enhance picture</span>
+                <span class="flex h-11 min-h-11 cursor-pointer items-center justify-between rounded-lg border border-base-300 bg-base-100 px-3">
+                  <span class="text-sm">Sharpen</span>
+                  <input id="player-enhance" type="checkbox" class="toggle toggle-primary" />
+                </span>
+              </label>
+            </div>
           </div>
         </div>
         <div class="card-body min-w-0 gap-4">
@@ -579,13 +584,18 @@ function initPlyr(video, res) {
   if (!window.Plyr) return null;
   if (plyr) return plyr; // keep one instance across quality switches
   const opts = qualityOptions(res);
+  // Mobile/touch gets one simple bar: play, progress, time, settings,
+  // fullscreen. Skip buttons live below the player as big touch targets.
+  const isTouch = window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 640;
   plyr = new window.Plyr(video, {
-    controls: [
-      'play-large', 'restart', 'rewind', 'play', 'fast-forward',
-      'progress', 'current-time', 'duration', 'mute', 'volume',
-      'captions', 'settings', 'pip', 'airplay', 'fullscreen',
-    ],
-    settings: ['captions', 'quality', 'speed', 'loop'],
+    controls: isTouch
+      ? ['play-large', 'play', 'progress', 'current-time', 'duration', 'settings', 'fullscreen']
+      : [
+        'play-large', 'rewind', 'play', 'fast-forward',
+        'progress', 'current-time', 'duration', 'mute', 'volume',
+        'settings', 'pip', 'fullscreen',
+      ],
+    settings: isTouch ? ['quality', 'speed'] : ['quality', 'speed', 'loop'],
     seekTime: 10,
     speed: { selected: 1, options: [0.5, 0.75, 1, 1.25, 1.5, 2] },
     quality: {
@@ -601,10 +611,16 @@ function initPlyr(video, res) {
       },
     },
     keyboard: { focused: true, global: false },
-    tooltips: { controls: true, seek: true },
+    // No tooltips on touch — the "Play" label used to stick on screen.
+    tooltips: { controls: !isTouch, seek: !isTouch },
     invertTime: false,
     toggleInvert: true,
     ratio: '16:9',
+  });
+  // Keep the Speed selector below the player in sync with Plyr's menu.
+  plyr.on('ratechange', () => {
+    const sel = $('#player-speed');
+    if (sel && Number(sel.value) !== video.playbackRate) sel.value = String(video.playbackRate);
   });
   return plyr;
 }
