@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://teravortex.vercel.app/sitemap.xml

@@ -1,8 +1,8 @@
 {
   "name": "teravortex",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "private": false,
-  "description": "TeraBox share link resolver, HLS proxy and JSON API.",
+  "description": "Free TeraBox link resolver, Plyr HLS video player and fast proxy downloader \u2014 files, folders, every mirror domain, works in India.",
   "type": "module",
   "engines": {
     "node": ">=18.17"
@@ -15,12 +15,24 @@
   "keywords": [
     "terabox",
     "terabox-downloader",
+    "terabox-link-resolver",
+    "terabox-video-player",
+    "terabox-direct-download",
+    "terasharefile",
+    "nephobox",
+    "1024tera",
+    "terabox-india",
     "hls",
     "m3u8",
-    "api",
+    "plyr",
+    "video-player",
+    "file-explorer",
     "daisyui",
-    "express-less",
-    "educational"
+    "tailwindcss",
+    "lucide",
+    "api",
+    "vercel",
+    "open-source"
   ],
   "license": "MIT",
   "repository": {
@@ -30,5 +42,5 @@
   "bugs": {
     "url": "https://github.com/XKaiiddo/TeraVortex/issues"
   },
-  "homepage": "https://github.com/XKaiiddo/TeraVortex#readme"
+  "homepage": "https://teravortex.vercel.app"
 }

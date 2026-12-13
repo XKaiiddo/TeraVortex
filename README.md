@@ -5,9 +5,8 @@
 </p>
 
 <p align="center">
-  Resolve <b>any TeraBox share link</b> into clean JSON — author, file name, size,
-  duration, thumbnails, a playable <b>HLS stream</b>, and a direct download URL when
-  the session is allowed one.
+  Free <b>TeraBox link resolver, Plyr video player and fast downloader</b> — paste any share link
+  to stream it, browse files and folders, and download fast. Works in India, every mirror domain.
 </p>
 
 <p align="center">
@@ -25,6 +24,14 @@
   <a href="#-deploy">Deploy</a> ·
   <a href="#-disclaimer">Disclaimer</a>
 </p>
+
+<p align="center">
+  🌐 <b>Live:</b> <a href="https://teravortex.vercel.app">teravortex.vercel.app</a> ·
+  ⭐ <a href="https://github.com/XKaiiddo/TeraVortex">Star on GitHub</a> ·
+  ✈️ <a href="https://xkaiiddo.t.me">Telegram</a>
+</p>
+
+**Keywords:** terabox downloader, terabox link resolver, terabox video player, terabox direct download, terasharefile downloader, nephobox downloader, 1024tera downloader, terabox india, terabox stream online, hls proxy, m3u8 player, plyr player, file explorer, terabox api, free terabox downloader, daisyui, tailwindcss, lucide icons, vercel, open source
 
 ---
 

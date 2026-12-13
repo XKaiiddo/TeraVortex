@@ -5,6 +5,7 @@ const output = $('#output');
 const toasts = $('#toasts');
 
 let player = null;
+let plyr = null;
 let lastResult = null;
 
 /* The visitor's own ndus cookie stays in this browser only. It is sent to
@@ -39,7 +40,32 @@ function icons() {
 }
 
 /* Light/dark toggle — DaisyUI data-theme, persisted. */
+function refreshCookieUi() {
+  const saved = savedCookie();
+  $('#ndus-saved')?.classList.toggle('hidden', !saved);
+  $('#ndus-forget')?.classList.toggle('hidden', !saved);
+  return saved;
+}
+function saveCookie() {
+  const value = $('#ndus')?.value.trim() || '';
+  if (value) rememberCookie(value);
+  refreshCookieUi();
+}
+
 document.addEventListener('DOMContentLoaded', () => {
+  const ndusInput = $('#ndus');
+  if (ndusInput) {
+    const saved = refreshCookieUi();
+    if (saved && !ndusInput.value) ndusInput.value = saved;
+    ndusInput.addEventListener('change', saveCookie);
+    ndusInput.addEventListener('blur', saveCookie);
+  }
+  $('#ndus-forget')?.addEventListener('click', () => {
+    try { localStorage.removeItem(NDUS_KEY); } catch { /* ignore */ }
+    if (ndusInput) ndusInput.value = '';
+    refreshCookieUi();
+    toast('Saved cookie removed from this device', 'success');
+  });
   $('#theme-toggle')?.addEventListener('click', () => {
     const next = document.documentElement.getAttribute('data-theme') === 'light'
       ? 'night' : 'light';
@@ -323,7 +349,12 @@ function renderResult(res) {
               <input id="player-enhance" type="checkbox" class="toggle toggle-primary toggle-xs" />
               <span class="label-text text-xs">Enhance</span>
             </label>
-            <span class="ml-auto hidden text-xs text-base-content/40 sm:inline">double-tap sides: ±10s</span>
+            <span class="ml-auto flex items-center gap-1">
+              <button type="button" data-skip="-20" class="btn btn-ghost btn-xs" title="Back 20 seconds">−20s</button>
+              <button type="button" data-skip="-10" class="btn btn-ghost btn-xs" title="Back 10 seconds">−10s</button>
+              <button type="button" data-skip="10" class="btn btn-ghost btn-xs" title="Forward 10 seconds">+10s</button>
+              <button type="button" data-skip="20" class="btn btn-ghost btn-xs" title="Forward 20 seconds">+20s</button>
+            </span>
           </div>
         </div>
         <div class="card-body min-w-0 gap-4">
@@ -350,7 +381,7 @@ function renderResult(res) {
             ${proxy.download ? `<a href="${esc(proxy.download)}" class="btn btn-secondary btn-sm gap-2"><i data-lucide="download" class="size-4"></i> ${isPreview ? 'Download preview' : 'Download'}</a>` : ''}
             ${res.download_url ? `<a href="${esc(res.download_url)}" class="btn btn-accent btn-sm gap-2"><i data-lucide="zap" class="size-4"></i> Direct file</a>` : ''}
           </div>
-          <p class="text-xs text-base-content/50">Stream quality served: ${esc(stream.quality_served ?? '—')}p${isPreview ? ` — bina sign-in TeraBox sirf ~${esc(Math.round(stream.window_seconds || 30))}s preview deta hai. Full video ke liye upar apna ndus cookie daalo, phir Resolve karo.` : ''}</p>
+          <p class="text-xs text-base-content/50">Stream quality served: ${esc(stream.quality_served ?? '—')}p${isPreview ? ` — without sign-in TeraBox only serves a ~${esc(Math.round(stream.window_seconds || 30))}s preview. For the full video, add your own ndus cookie above and resolve again.` : ''}</p>
         </div>
       </div>
 
@@ -394,6 +425,12 @@ function renderResult(res) {
 function wirePlayerControls(res) {
   const video = $('#player');
   if (!video) return;
+  document.querySelectorAll('[data-skip]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const delta = Number(btn.dataset.skip) || 0;
+      video.currentTime = Math.min(Math.max(0, video.currentTime + delta), video.duration || Infinity);
+    });
+  });
   const key = `teravortex-pos:${res.file?.name || res.query?.surl || 'video'}`;
 
   $('#player-enhance')?.addEventListener('change', (e) => {
@@ -461,6 +498,42 @@ function wirePlayerControls(res) {
   });
 }
 
+function initPlyr(video, res) {
+  if (!window.Plyr) return null;
+  if (plyr) {
+    try { plyr.destroy(); } catch { /* already gone */ }
+    plyr = null;
+  }
+  plyr = new window.Plyr(video, {
+    controls: [
+      'play-large', 'restart', 'rewind', 'play', 'fast-forward',
+      'progress', 'current-time', 'duration', 'mute', 'volume',
+      'captions', 'settings', 'pip', 'airplay', 'fullscreen',
+    ],
+    settings: ['captions', 'quality', 'speed', 'loop'],
+    seekTime: 10,
+    speed: { selected: 1, options: [0.5, 0.75, 1, 1.25, 1.5, 2] },
+    quality: {
+      default: Number(res?.stream?.quality_served || 480),
+      options: [360, 480, 720, 1080],
+      forced: true,
+      onChange: (q) => {
+        const sel = $('#player-quality');
+        if (sel && Number(sel.value) !== q) {
+          sel.value = String(q);
+          sel.dispatchEvent(new Event('change'));
+        }
+      },
+    },
+    keyboard: { focused: true, global: false },
+    tooltips: { controls: true, seek: true },
+    invertTime: false,
+    toggleInvert: true,
+    ratio: '16:9',
+  });
+  return plyr;
+}
+
 function play(url) {
   const video = $('#player');
   if (!video || !url) return;
@@ -468,8 +541,19 @@ function play(url) {
     player.destroy();
     player = null;
   }
+  initPlyr(video, lastResult);
   if (window.Hls && window.Hls.isSupported()) {
-    player = new window.Hls({ enableWorker: true, lowLatencyMode: false });
+    player = new window.Hls({
+      enableWorker: true,
+      lowLatencyMode: false,
+      startFragPrefetch: true,
+      maxBufferLength: 60,
+      maxMaxBufferLength: 180,
+      maxBufferSize: 120 * 1000 * 1000,
+      fragLoadingMaxRetry: 6,
+      manifestLoadingMaxRetry: 4,
+      levelLoadingMaxRetry: 4,
+    });
     player.loadSource(url);
     player.attachMedia(video);
     player.on(window.Hls.Events.ERROR, (_e, data) => {
@@ -487,6 +571,7 @@ function play(url) {
 let busy = false;
 
 async function resolve(link) {
+  saveCookie();
   if (busy) return;
   if (!link) {
     toast('Paste a TeraBox share link first', 'warning');
