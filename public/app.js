@@ -205,6 +205,75 @@ function renderExplorer(res, dir = '') {
     </div>`;
 }
 
+/** TeraBox's verify_v2 gate belongs to the visitor's browser. We do not solve
+ *  it; we explain it and proxy the link they get after passing it. */
+function verifyPanel(res) {
+  const share = res.query?.canonical_url || '';
+  return `
+    <div class="card card-border border-warning/40 bg-warning/5 shadow-sm">
+      <div class="card-body gap-3">
+        <h3 class="card-title text-base gap-2"><i data-lucide="shield-alert" class="size-4 text-warning"></i> TeraBox check: verify_v2</h3>
+        <p class="text-sm text-base-content/70">TeraBox wants a browser check before it hands out this file's direct link. That check is theirs — no server-side solver here. Do it once in your browser, paste the link you get, and this server streams it (Range + resume).</p>
+        <ol class="ml-5 list-decimal space-y-1 text-xs text-base-content/70">
+          <li>Open the share page and let the browser finish the check.</li>
+          <li>Start the download there, then right-click the file link → <b>Copy link address</b>.</li>
+          <li>Paste it below.</li>
+        </ol>
+        <div class="flex flex-wrap items-center gap-2">
+          ${share ? `<a href="${esc(share)}" target="_blank" rel="noopener" class="btn btn-outline btn-xs gap-1"><i data-lucide="external-link" class="size-3"></i> Open share page</a>` : ''}
+          <span class="text-xs text-base-content/40">or add your own ndus above and resolve again</span>
+        </div>
+        <label class="input input-sm w-full min-w-0">
+          <i data-lucide="link" class="size-4 opacity-50"></i>
+          <input id="dlink-input" type="url" spellcheck="false" class="min-w-0 grow" placeholder="https://d.terabox.com/file/…" />
+        </label>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="dlink-btn" class="btn btn-primary btn-sm gap-2"><i data-lucide="shield-check" class="size-4"></i> Make proxied link</button>
+          <a id="dlink-out" class="btn btn-success btn-sm gap-2 hidden"></a>
+        </div>
+        <p id="dlink-status" class="text-xs text-base-content/50"></p>
+      </div>
+    </div>`;
+}
+
+function wireDlinkPanel(res) {
+  const input = $('#dlink-input');
+  const btn = $('#dlink-btn');
+  if (!input || !btn) return;
+  const status = $('#dlink-status');
+  btn.addEventListener('click', async () => {
+    const url = input.value.trim();
+    if (!url) { toast('Paste the download link first', 'warning'); return; }
+    btn.classList.add('btn-disabled');
+    if (status) status.textContent = 'Checking the link…';
+    try {
+      const r = await fetch('/api/fetch', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ url, filename: res.file?.name, cookie: cookieField() || undefined }),
+      });
+      const data = await r.json();
+      if (!data.success) {
+        const msg = data.error?.message || 'link rejected';
+        if (status) status.textContent = msg;
+        toast(msg, 'error');
+        return;
+      }
+      const out = $('#dlink-out');
+      out.href = data.download;
+      out.innerHTML = '<i data-lucide="download" class="size-4"></i> Download via proxy';
+      out.classList.remove('hidden');
+      icons();
+      if (status) status.textContent = `Signed proxy link ready — valid ${Math.round((data.expires_in || 3600) / 60)} min, resumes with Range.`;
+    } catch (err) {
+      if (status) status.textContent = err.message;
+      toast(`proxy link failed: ${err.message}`, 'error');
+    } finally {
+      btn.classList.remove('btn-disabled');
+    }
+  });
+}
+
 function renderResult(res) {
   lastResult = res;
   const f = res.file || {};
@@ -285,12 +354,15 @@ function renderResult(res) {
         </div>
       </div>
 
+      ${res.verify_required ? verifyPanel(res) : ''}
+
       <div class="card card-border min-w-0 overflow-hidden bg-base-100 shadow-sm">
         <div id="explorer">${renderExplorer(res)}</div>
       </div>
     </div>`;
 
   icons();
+  wireDlinkPanel(res);
   const startInline = () => {
     $('#stage-thumb')?.classList.add('hidden');
     $('#stage-overlay')?.classList.add('hidden');
@@ -443,7 +515,7 @@ async function resolve(link) {
     else {
       renderResult(data);
       if (data.verify_required) {
-        toast('Cookie rejected by TeraBox (need verify_v2) — copy a fresh ndus and try again', 'warning');
+        toast('TeraBox asked for a browser check (verify_v2) — use the panel below, or add a fresh ndus', 'warning');
       } else if (data.stream?.anonymous_preview) {
         toast('Preview only — add your ndus cookie for the full video', 'warning');
       } else if (cookieField()) {

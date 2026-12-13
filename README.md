@@ -288,6 +288,24 @@ curl -s https://your-app.vercel.app/api/resolve \
 | `404` | share deleted, expired or unknown | `460030`, `105`, `140` |
 | `502` | upstream/network failure | `-1` |
 
+### `POST /api/fetch` — proxy a link you already have
+
+TeraBox's `verify_v2` check belongs to a browser. This server will not solve it
+for you, but once **you** pass it and copy the resulting file URL, this endpoint
+wraps that URL in a signed token and streams it back with `Range` support:
+
+```bash
+curl -s http://localhost:3000/api/fetch \
+  -H 'content-type: application/json' \
+  -d '{"url":"https://d.terabox.com/file/…","filename":"movie.mkv"}'
+# -> { "success": true, "download": "http://localhost:3000/api/download?t=…", "expires_in": 3600 }
+```
+
+Only `https` URLs on TeraBox/Dubox hosts are accepted (no other domains, no raw
+IPs), the token expires with `TOKEN_TTL_S`, and the proxy forwards `Range` so a
+multi-GB download resumes instead of restarting. The UI exposes the same flow as
+a **verify_v2** panel whenever `/api/resolve` reports `verify_required: true`.
+
 ### Playing the stream
 
 ```html
@@ -318,7 +336,7 @@ These are backend facts, not bugs. They are reported honestly in the JSON.
 
 | Gate | What happens | Fix |
 |---|---|---|
-| **Direct `dlink`** | `/share/download` answers `errno 400310 "need verify_v2"` — a captcha iframe gate | Pass a signed-in `ndus` cookie |
+| **Direct `dlink`** | `/share/download` answers `errno 400310 "need verify_v2"` — a captcha gate owned by TeraBox | Pass a signed-in `ndus` cookie, or solve the check in your browser once and paste the link into `/api/fetch` (proxied, resumable) |
 | **720p / 1080p / 4K** | `M3U8_AUTO_*` answers `errno 130` for anonymous sessions | Signed-in cookie |
 | **Playlist window** | Anonymous sessions get **one ~30 s window** (`#EXT-X-ENDLIST` after 2–4 segments) | A signed-in session: set `NDUS` on the host (one paste, every visitor gets it) or paste your own cookie in the UI |
 | **`/api/shorturlinfo`** | Dead endpoint, answers `460030 "dragdrop"` | Not used — SSR state is read instead |
@@ -475,7 +493,7 @@ preflight).
 | Symptom | Cause | Fix |
 |---|---|---|
 | `400141 need verify` | raw streaming URL reused outside its session | use `proxy.playlist`, never `stream_url` |
-| `400310 need verify_v2` | `/share/download` captcha gate | pass an `ndus` cookie |
+| `400310 need verify_v2` | `/share/download` captcha gate (TeraBox-owned; never solved server-side) | pass an `ndus` cookie, or paste the browser-obtained link into the verify panel / `POST /api/fetch` |
 | `errno 130` on 720p | quality not available anonymously | falls back to 480p automatically |
 | `460030` / `dragdrop` | share deleted, expired or never existed | confirm the link in a browser |
 | `404 __INITIAL_STATE__ missing` on a link that plays in a browser | the mirror redirected to a throttled page, or the share root is a folder | v1.1 retries every page host and walks folders; if it persists, retry in a minute |

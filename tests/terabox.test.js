@@ -471,6 +471,45 @@ test('fetchAll: bad quality never reaches the network', async () => {
 // tokens + router
 // ---------------------------------------------------------------------------
 
+test('/api/fetch rejects non-TeraBox hosts and raw IPs before any fetch', async () => {
+  for (const url of ['http://d.terabox.com/file?fid=1', 'https://evil.example/file.zip', 'https://1.2.3.4/x.mp4']) {
+    const res = await route({
+      method: 'POST', path: '/api/fetch', origin: 'http://localhost:3000',
+      body: JSON.stringify({ url }),
+    });
+    assert.equal(res.status, 400, url);
+    assert.equal(JSON.parse(res.body).success, false);
+  }
+  const wrong = await route({ method: 'GET', path: '/api/fetch', query: {}, origin: 'http://localhost:3000' });
+  assert.equal(wrong.status, 405);
+});
+
+test('/api/fetch wraps an allowed TeraBox link in a signed proxy token', async () => {
+  const res = await route({
+    method: 'POST', path: '/api/fetch', origin: 'https://teravortex.example',
+    body: JSON.stringify({ url: 'https://d.terabox.com/file/aQmPzY1?fid=123', filename: 'movie.mkv' }),
+  });
+  assert.equal(res.status, 200);
+  const data = JSON.parse(res.body);
+  assert.equal(data.success, true);
+  assert.match(data.download, /^https:\/\/teravortex\.example\/api\/download\?t=/);
+  const token = decodeURIComponent(data.download.split('t=')[1]);
+  const back = decodeToken(token);
+  assert.equal(back.dl, 'https://d.terabox.com/file/aQmPzY1?fid=123');
+  assert.equal(back.n, 'movie.mkv');
+  assert.equal(back.s, undefined);
+});
+
+test('/api/download refuses a signed token whose dl host is not TeraBox', async () => {
+  const token = encodeToken({ dl: 'https://evil.example/x.mp4', n: 'x.mp4' });
+  const res = await route({
+    method: 'GET', path: '/api/download', query: { t: token },
+    headers: {}, origin: 'http://localhost:3000',
+  });
+  assert.equal(res.status, 400);
+  assert.match(JSON.parse(res.body).error.message, /not a TeraBox/);
+});
+
 test('stream tokens round-trip', () => {
   const token = encodeToken({ s: 'DEMOtoken0001', f: '100000000000001', q: 480, n: 'a.mp4' });
   const back = decodeToken(token);
