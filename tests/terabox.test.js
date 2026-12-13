@@ -21,7 +21,7 @@ import {
   QUALITY_TYPES,
 } from '../lib/terabox.js';
 
-import { encodeToken, decodeToken, route } from '../lib/app.js';
+import { encodeToken, decodeToken, route, envNdu, sessionConfigured, sessionInfo, noteSessionVerdict } from '../lib/app.js';
 
 const HEX = 'A'.repeat(192);
 
@@ -492,6 +492,99 @@ test('GET /api returns the endpoint index', async () => {
   assert.ok(data.quality.includes(480));
   assert.equal(data.disclaimer, undefined);
   assert.ok(data.endpoints.some((e) => e.path.startsWith('/api/thumbnail')));
+});
+
+test('setSession accepts a bare value, ndus=value, and a full cookie header', () => {
+  const a = new TeraboxClient({ delay: 0 });
+  assert.equal(a.setSession('abc123'), 'abc123');
+  assert.equal(a.jar.get('ndus'), 'abc123');
+
+  const b = new TeraboxClient({ delay: 0 });
+  assert.equal(b.setSession('ndus=def456'), 'def456');
+  assert.equal(b.jar.get('ndus'), 'def456');
+
+  const c = new TeraboxClient({ delay: 0 });
+  assert.equal(c.setSession('Cookie: lang=en; ndus=ghi789; csrfToken=t0k3n'), 'ghi789');
+  assert.equal(c.jar.get('ndus'), 'ghi789');
+  assert.equal(c.jar.get('csrfToken'), 't0k3n');
+  assert.equal(c.jar.get('lang'), 'en');
+});
+
+test('NDUS env is read per call, never cached', () => {
+  const saved = process.env.NDUS;
+  delete process.env.NDUS;
+  assert.equal(envNdu(), null);
+  assert.equal(sessionConfigured(), false);
+
+  process.env.NDUS = 'ndus=envvalue123';
+  assert.equal(envNdu(), 'envvalue123');
+  assert.equal(sessionConfigured(), true);
+
+  process.env.NDUS = 'Cookie: lang=en; ndus=other999';
+  assert.equal(envNdu(), 'other999');
+
+  if (saved === undefined) delete process.env.NDUS; else process.env.NDUS = saved;
+});
+
+test('session verdict needs evidence: captcha and preview fail, dlink passes', () => {
+  const saved = process.env.NDUS;
+  process.env.NDUS = 'ndus=evidencevalue123';
+
+  // A captcha gate on a signed-in attempt: the cookie is rejected.
+  noteSessionVerdict({
+    stream: { segment_count: 2, anonymous_preview: true, window_seconds: 19 },
+    download_error: { errno: 400310, errmsg: 'need verify_v2' },
+    verify_required: true,
+  });
+  let info = sessionInfo();
+  assert.equal(info.configured, true);
+  assert.equal(info.verified, false);
+  assert.equal(info.detail, 'need verify_v2');
+  assert.match(info.note, /rejected/);
+  assert.doesNotMatch(JSON.stringify(info), /evidencevalue123/);
+
+  // A playlist shorter than the file is a preview even without a captcha.
+  noteSessionVerdict({
+    file: { duration: 3483 },
+    stream: { segment_count: 3, anonymous_preview: true, window_seconds: 30 },
+  });
+  info = sessionInfo();
+  assert.equal(info.verified, false);
+  assert.match(info.detail, /preview-only playlist/);
+
+  // A short clip served whole is inconclusive: it must not flip the verdict.
+  noteSessionVerdict({ file: { duration: 19 }, stream: { segment_count: 2, anonymous_preview: false, window_seconds: 19 } });
+  assert.equal(sessionInfo().verified, false);
+
+  // A real dlink is proof.
+  noteSessionVerdict({
+    file: { duration: 3483 },
+    stream: { segment_count: 40, anonymous_preview: false },
+    download_url: 'https://d.terabox.com/file?fid=1',
+  });
+  info = sessionInfo();
+  assert.equal(info.verified, true);
+  assert.match(info.note, /verified/);
+  assert.equal(info.detail, 'direct dlink');
+
+  if (saved === undefined) delete process.env.NDUS; else process.env.NDUS = saved;
+});
+
+test('GET /api/health reports the server session without leaking it', async () => {
+  const saved = process.env.NDUS;
+  delete process.env.NDUS;
+  let res = await route({ method: 'GET', path: '/api/health', query: {}, origin: 'http://localhost:3000' });
+  let data = JSON.parse(res.body);
+  assert.equal(data.session.configured, false);
+
+  process.env.NDUS = 'ndus=supersecretvalue';
+  res = await route({ method: 'GET', path: '/api/health', query: {}, origin: 'http://localhost:3000' });
+  data = JSON.parse(res.body);
+  assert.equal(data.session.configured, true);
+  assert.equal(data.session.source, 'NDUS env');
+  assert.doesNotMatch(res.body, /supersecretvalue/);
+
+  if (saved === undefined) delete process.env.NDUS; else process.env.NDUS = saved;
 });
 
 test('GET /api/health is cheap and green', async () => {

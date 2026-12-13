@@ -320,7 +320,7 @@ These are backend facts, not bugs. They are reported honestly in the JSON.
 |---|---|---|
 | **Direct `dlink`** | `/share/download` answers `errno 400310 "need verify_v2"` — a captcha iframe gate | Pass a signed-in `ndus` cookie |
 | **720p / 1080p / 4K** | `M3U8_AUTO_*` answers `errno 130` for anonymous sessions | Signed-in cookie |
-| **Playlist window** | Anonymous sessions get **one ~30 s window** (`#EXT-X-ENDLIST` after 2–4 segments) | Short clips download whole; long videos need a cookie |
+| **Playlist window** | Anonymous sessions get **one ~30 s window** (`#EXT-X-ENDLIST` after 2–4 segments) | A signed-in session: set `NDUS` on the host (one paste, every visitor gets it) or paste your own cookie in the UI |
 | **`/api/shorturlinfo`** | Dead endpoint, answers `460030 "dragdrop"` | Not used — SSR state is read instead |
 | **Serverless `/api/download`** | Vercel/Netlify cap function runtime (10–60 s) | Self-host or Docker for full-length downloads |
 
@@ -335,6 +335,41 @@ curl -s http://localhost:3000/api/resolve \
 
 With a valid `ndus`, `/share/download` returns a real `dlink`, `--download` fetches
 the original file byte-for-byte, and 720p+ becomes available.
+
+### 🔑 One cookie for the whole deployment (`NDUS`)
+
+Set a single environment variable on the host and every visitor gets full-length
+playback, 720p+ and a real `dlink` — nobody has to paste anything:
+
+```bash
+# local
+NDUS='<ndus value or whole Cookie header>' npm start
+
+# Vercel
+vercel env add NDUS production     # paste the value when prompted
+vercel deploy --prod
+
+# Netlify
+netlify env:set NDUS '<value>'
+netlify deploy --prod
+```
+
+Accepted forms — the value alone, `ndus=<value>`, or the whole `Cookie:` header
+copied from devtools (`lang=en; ndus=…; csrfToken=…`). Companion cookies travel
+with it, which some accounts need.
+
+`GET /api/health` never echoes the cookie. It reports only:
+
+```json
+{ "session": { "configured": true, "verified": true,
+               "detail": "direct dlink + full playlist", "source": "NDUS env" } }
+```
+
+`configured` means the variable exists; `verified` means a live resolve actually
+proved it (real `dlink` or a non-preview playlist). Until then the UI says
+*unverified*, and if the cookie was rejected it says *rejected* — no false
+advertising. A deployment without `NDUS` behaves exactly as before: anonymous
+preview, and the cookie box in the UI still works per visitor.
 
 ---
 
@@ -374,6 +409,13 @@ vercel deploy --prod
 `vercel.json` is committed: `outputDirectory: "public"`, function budget 60 s.
 No build command, no framework preset.
 
+Then add the session (one time, no code change):
+
+```bash
+vercel env add NDUS production
+vercel deploy --prod
+```
+
 ### Netlify
 
 ```bash
@@ -403,7 +445,7 @@ binds `0.0.0.0`.
 | `PORT` | `3000` | HTTP port |
 | `HOST` | `0.0.0.0` | bind address |
 | `HTTPS_PROXY` / `HTTP_PROXY` | — | route upstream traffic through a proxy |
-| `NDUS` | — | optional signed-in cookie (see `.env.example`) |
+| `NDUS` | — | one signed-in TeraBox session for the whole host: full playlist, 720p+, real `dlink` (value, `ndus=…`, or a whole Cookie header) |
 
 ---
 
@@ -483,6 +525,9 @@ preflight).
 - `/api/segment` and `/api/thumbnail` only proxy TeraBox mirror/CDN hosts (SSRF allowlist; thumbnails image-only, 5 MB cap),
   streams with a size cap (`MAX_SEGMENT_MB`), and forwards `Range` (206).
 - The `ndus` cookie is accepted only in a POST body, never via `?cookie=`.
+- A host `NDUS` is never echoed: `/api/health` exposes only `configured`/`verified`
+  plus a short reason string, and the session cache is keyed by a hash of the
+  cookie — never the cookie itself.
 - `/api/resolve` is per-IP rate limited (`RATE_LIMIT_PER_MIN`, default 30,
   answers `429` + `Retry-After`) and results are cached briefly
   (`RESOLVE_CACHE_TTL_S`, default 300).

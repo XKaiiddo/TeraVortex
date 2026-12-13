@@ -7,6 +7,26 @@ const toasts = $('#toasts');
 let player = null;
 let lastResult = null;
 
+/* The visitor's own ndus cookie stays in this browser only. It is sent to
+ * our API in a POST body (never a URL, never a log) and reused on every
+ * resolve, playlist and download, so one paste survives reloads. */
+const NDUS_KEY = 'teravortex-ndus';
+
+function savedCookie() {
+  try { return localStorage.getItem(NDUS_KEY) || ''; } catch { return ''; }
+}
+
+function rememberCookie(value) {
+  try {
+    if (value) localStorage.setItem(NDUS_KEY, value);
+    else localStorage.removeItem(NDUS_KEY);
+  } catch { /* private mode: session-only */ }
+}
+
+function cookieField() {
+  return String($('#ndus')?.value || '').trim() || savedCookie();
+}
+
 const esc = (v) =>
   String(v ?? '')
     .replace(/&/g, '&amp;')
@@ -321,7 +341,7 @@ function wirePlayerControls(res) {
       const r = await fetch('/api/resolve', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ url: link, quality: Number(e.target.value), dlink: false, cookie: document.querySelector('#ndus')?.value.trim() || undefined }),
+        body: JSON.stringify({ url: link, quality: Number(e.target.value), dlink: false, cookie: cookieField() || undefined }),
       });
       const data = await r.json();
       if (data.success && data.proxy?.playlist) {
@@ -415,12 +435,21 @@ async function resolve(link) {
         quality: Number($('#quality').value),
         recursive: $('#recursive').checked,
         dlink: $('#want-dlink').checked,
-        cookie: $('#ndus')?.value.trim() || undefined,
+        cookie: cookieField() || undefined,
       }),
     });
     const data = await res.json();
     if (!data.success) renderError(data, link);
-    else renderResult(data);
+    else {
+      renderResult(data);
+      if (data.verify_required) {
+        toast('Cookie rejected by TeraBox (need verify_v2) — copy a fresh ndus and try again', 'warning');
+      } else if (data.stream?.anonymous_preview) {
+        toast('Preview only — add your ndus cookie for the full video', 'warning');
+      } else if (cookieField()) {
+        toast('Signed-in session accepted — full video unlocked');
+      }
+    }
   } catch (err) {
     toast(`request failed: ${err.message}`, 'error');
   } finally {
@@ -435,8 +464,40 @@ $('#resolve-form').addEventListener('submit', (event) => {
   resolve($('#link').value.trim());
 });
 
+/** Report the host's own NDUS session honestly: configured is a claim,
+ *  verified is proof. Unverified/preview sessions never say "full video". */
+async function showSessionState() {
+  try {
+    const res = await fetch('/api/health', { headers: { accept: 'application/json' } });
+    const health = await res.json();
+    const session = health?.session;
+    if (!session?.configured) return;
+    const note = $('#session-note');
+    if (!note) return;
+    note.classList.remove('hidden');
+    note.classList.add('flex');
+
+    const badge = note.querySelector('.badge');
+    const text = $('#session-text');
+    if (session.verified === true) {
+      if (badge) { badge.className = 'badge badge-success badge-sm badge-soft'; badge.textContent = 'server session'; }
+      if (text) text.textContent = 'Full video + full download enabled — the ndus box is optional.';
+    } else if (session.verified === false) {
+      if (badge) { badge.className = 'badge badge-warning badge-sm badge-soft'; badge.textContent = 'session rejected'; }
+      if (text) text.textContent = `Host session was rejected (${session.detail || 'cookie expired'}) — paste your own ndus below for full video.`;
+    } else {
+      if (badge) { badge.className = 'badge badge-info badge-sm badge-soft'; badge.textContent = 'session unverified'; }
+      if (text) text.textContent = 'Host session configured, not checked yet — resolve once to verify.';
+    }
+  } catch { /* anonymous mode: the cookie guide below still applies */ }
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   icons();
+  const ndus = $('#ndus');
+  if (ndus && !ndus.value) ndus.value = savedCookie();
+  ndus?.addEventListener('change', () => rememberCookie(ndus.value.trim()));
+  showSessionState();
   const modal = $('#support-modal');
   if (modal && typeof modal.showModal === 'function' && !modal.open) {
     try { modal.showModal(); } catch { /* already open */ }
