@@ -53,18 +53,30 @@
     .mockup-code { overflow-x: auto; }
     .mockup-code pre { min-width: 0; }
     .input input, .input input::placeholder { font-size: 1rem; line-height: 1.5rem; }
+    /* Exact plyr.io demo look: Plyr default theme, thin progress line,
+       soft bottom gradient, rounded corners, white icons. */
     :root {
-      --plyr-color-main: oklch(0.55 0.25 290);
-      --plyr-range-track-height: 6px;
-      --plyr-range-thumb-height: 16px;
-      --plyr-range-thumb-width: 16px;
+      --plyr-color-main: #00b2ff;
+      --plyr-video-background: #000;
+      --plyr-video-controls-background: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.75));
+      --plyr-range-track-height: 3px;
+      --plyr-range-thumb-height: 12px;
+      --plyr-range-thumb-width: 12px;
+      --plyr-control-spacing: 6px;
+      --plyr-control-radius: 8px;
     }
-    .plyr { height: 100%; width: 100%; }
+    .plyr { height: 100%; width: 100%; border-radius: 16px; overflow: hidden; font-family: inherit; }
     .plyr__video-wrapper { height: 100%; }
     .plyr video { height: 100%; object-fit: contain; }
-    .plyr__controls { gap: 2px; }
-    .plyr__controls .plyr__control { min-width: 44px; min-height: 44px; }
-    .plyr__control--overlaid { width: 72px; height: 72px; }
+    .plyr__controls { padding: 28px 10px 8px; flex-wrap: wrap; }
+    .plyr__progress__container { order: -1; flex: 1 1 100%; margin: 0 2px 4px; }
+    .plyr__controls [data-plyr="settings"] { margin-left: auto; }
+    .plyr__time { font-size: 14px; }
+    .plyr__control--overlaid { background: rgba(0,178,255,.9); width: 64px; height: 64px; }
+    #stage { border-radius: 16px; }
+    #player-title { position: absolute; top: 0; left: 0; right: 0; z-index: 5; padding: 14px 16px 28px;
+      background: linear-gradient(rgba(0,0,0,.55), rgba(0,0,0,0)); color: #fff; font-size: 15px; font-weight: 500;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
     /* Mobile / touch: one simple bar — progress on its own full-width row
        above play, time, settings and fullscreen. Nothing overlaps. */
     @media (max-width: 640px), (pointer: coarse) and (max-width: 900px) {
@@ -73,13 +85,13 @@
       .plyr__progress input[type="range"] { height: 28px; }
       .plyr__time { font-size: 13px; padding: 0 2px; white-space: nowrap; }
       .plyr__tooltip { display: none !important; }
-      .plyr__volume,
+      .plyr__volume input[type="range"],
       .plyr__controls [data-plyr="restart"],
       .plyr__controls [data-plyr="rewind"],
       .plyr__controls [data-plyr="fast-forward"],
-      .plyr__controls [data-plyr="pip"],
       .plyr__controls [data-plyr="airplay"],
       .plyr__controls [data-plyr="captions"] { display: none !important; }
+      .plyr__controls .plyr__control { min-width: 40px; min-height: 40px; padding: 8px; }
     }
   </style>
 </head>

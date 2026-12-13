@@ -11,6 +11,9 @@ let currentQuality = null;
 let currentPlaylist = null;
 let stallTimer = null;
 let stallRetries = 0;
+let qualityMode = 'auto'; // 'auto' adapts up/down; manual pick overrides
+let autoCooldownUntil = 0;
+let stablePlayingSince = 0;
 
 const QUALITY_RUNGS = [360, 480, 720, 1080, 2160];
 function qualityOptions(res) {
@@ -360,6 +363,7 @@ function renderResult(res) {
             </span>
             <video id="player" class="absolute inset-0 hidden h-full w-full bg-black" controls playsinline
                    poster="${esc(thumbUrl)}"></video>
+            <div id="player-title" class="hidden">${esc(f.name || '')}</div>
           </figure>
           <div class="space-y-3 bg-base-200 p-3">
             <div class="grid grid-cols-4 gap-2">
@@ -372,8 +376,9 @@ function renderResult(res) {
               <label class="block">
                 <span class="mb-1 block text-xs font-semibold text-base-content/70">Quality</span>
                 <select id="player-quality" class="select h-11 min-h-11 w-full text-base">
+                  <option value="auto" selected>Auto</option>
                   ${qualityOptions(res).map((q, i, arr) =>
-                    `<option value="${q}" ${q === Number(stream.quality_served || arr[arr.length - 1]) ? 'selected' : ''}>${q}p${i === arr.length - 1 ? ' (max)' : ''}</option>`).join('')}
+                    `<option value="${q}">${q}p${i === arr.length - 1 ? ' (max)' : ''}</option>`).join('')}
                 </select>
               </label>
               <label class="block">
@@ -434,6 +439,7 @@ function renderResult(res) {
     $('#stage-thumb')?.classList.add('hidden');
     $('#stage-overlay')?.classList.add('hidden');
     $('#player')?.classList.remove('hidden');
+    $('#player-title')?.classList.remove('hidden');
     const key = `teravortex-pos:${res.file?.name || res.query?.surl || 'video'}`;
     let saved = 0;
     try { saved = Number(localStorage.getItem(key) || 0); } catch { saved = 0; }
@@ -467,9 +473,9 @@ function renderResult(res) {
 
 function syncQualityUi(served) {
   const sel = $('#player-quality');
-  if (sel && served) sel.value = String(served);
+  if (sel && served && qualityMode !== 'auto') sel.value = String(served);
   const badge = $('#quality-badge');
-  if (badge && served) badge.textContent = `${served}p`;
+  if (badge && served) badge.textContent = qualityMode === 'auto' ? `Auto • ${served}p` : `${served}p`;
   const note = $('#quality-note');
   if (note && served) note.textContent = `Stream quality served: ${served}p`;
   currentQuality = served || currentQuality;
@@ -493,16 +499,17 @@ function wirePlayerControls(res) {
   $('#player-speed')?.addEventListener('change', (e) => {
     video.playbackRate = Number(e.target.value) || 1;
   });
-  $('#player-quality')?.addEventListener('change', async (e) => {
-    const link = res.query?.canonical_url;
-    const want = Number(e.target.value);
-    if (!link || want === currentQuality) return;
+  // One switch path for manual picks and Auto adaptation.
+  async function switchQuality(want, { auto = false } = {}) {
+    const link = (lastResult || res).query?.canonical_url;
+    if (!link || !want || want === currentQuality) return false;
     const prevQuality = currentQuality;
     const prevPlaylist = currentPlaylist;
     const at = video.currentTime || 0;
     const wasPlaying = !video.paused;
-    e.target.disabled = true;
-    toast(`Switching to ${want}p…`);
+    const sel = $('#player-quality');
+    if (sel) sel.disabled = true;
+    toast(auto ? `Auto quality: switching to ${want}p…` : `Switching to ${want}p…`);
     try {
       const r = await fetch('/api/resolve', {
         method: 'POST',
@@ -515,27 +522,60 @@ function wirePlayerControls(res) {
         lastResult = data;
         currentPlaylist = data.proxy.playlist;
         syncQualityUi(served);
-        if (served !== want) toast(`${want}p is not available for this video — playing ${served}p`, 'warning');
+        if (served !== want) toast(`${want}p is not supported for this video — Auto playing ${served}p`, 'warning');
         play(data.proxy.playlist, {
           seekTo: at, autoplay: wasPlaying,
           onFail: () => {
             toast(`Could not load ${served}p — back to ${prevQuality}p`, 'warning');
-            lastResult = res; currentPlaylist = prevPlaylist;
+            currentPlaylist = prevPlaylist;
             syncQualityUi(prevQuality);
             play(prevPlaylist, { seekTo: at, autoplay: wasPlaying });
           },
         });
-      } else {
-        syncQualityUi(prevQuality);
-        toast(data.error?.message || 'quality not available', 'warning');
+        return true;
       }
+      syncQualityUi(prevQuality);
+      toast(data.error?.message || 'quality not available', 'warning');
+      return false;
     } catch (err) {
       syncQualityUi(prevQuality);
       toast(`quality switch failed: ${err.message}`, 'error');
+      return false;
     } finally {
-      e.target.disabled = false;
+      if (sel) sel.disabled = false;
+      autoCooldownUntil = Date.now() + 30000;
+      stablePlayingSince = 0;
     }
+  }
+  video._switchQuality = switchQuality;
+
+  $('#player-quality')?.addEventListener('change', async (e) => {
+    if (e.target.value === 'auto') {
+      qualityMode = 'auto';
+      syncQualityUi(currentQuality);
+      toast('Auto quality on — it will go up or down with your connection');
+      return;
+    }
+    qualityMode = 'manual';
+    await switchQuality(Number(e.target.value));
+    syncQualityUi(currentQuality);
   });
+
+  // Auto adaptation: stall -> step down; 45s stable + healthy buffer -> step up.
+  video.addEventListener('playing', () => { if (!stablePlayingSince) stablePlayingSince = Date.now(); });
+  video.addEventListener('waiting', () => { stablePlayingSince = 0; });
+  setInterval(async () => {
+    if (qualityMode !== 'auto' || video.paused || video.ended) return;
+    if (Date.now() < autoCooldownUntil || !stablePlayingSince) return;
+    if (Date.now() - stablePlayingSince < 45000) return;
+    const opts = qualityOptions(lastResult || res);
+    const idx = opts.indexOf(currentQuality);
+    const bufferedAhead = video.buffered.length
+      ? video.buffered.end(video.buffered.length - 1) - video.currentTime : 0;
+    if (idx >= 0 && idx < opts.length - 1 && bufferedAhead > 20) {
+      await switchQuality(opts[idx + 1], { auto: true });
+    }
+  }, 10000);
 
   video.addEventListener('timeupdate', () => {
     if (video.currentTime > 5 && !video.ended) {
@@ -558,6 +598,11 @@ function wirePlayerControls(res) {
         armStall();
       } else if (video._onFail) {
         const fail = video._onFail; video._onFail = null; fail();
+      } else if (qualityMode === 'auto' && video._switchQuality) {
+        const opts = qualityOptions(lastResult);
+        const idx = opts.indexOf(currentQuality);
+        if (idx > 0) video._switchQuality(opts[idx - 1], { auto: true });
+        else toast('Stream is buffering — check your connection', 'warning');
       } else {
         toast('Stream is buffering — check your connection or pick a lower quality', 'warning');
       }
@@ -588,13 +633,12 @@ function initPlyr(video, res) {
   // fullscreen. Skip buttons live below the player as big touch targets.
   const isTouch = window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 640;
   plyr = new window.Plyr(video, {
-    controls: isTouch
-      ? ['play-large', 'play', 'progress', 'current-time', 'duration', 'settings', 'fullscreen']
-      : [
-        'play-large', 'rewind', 'play', 'fast-forward',
-        'progress', 'current-time', 'duration', 'mute', 'volume',
-        'settings', 'pip', 'fullscreen',
-      ],
+    // Exact plyr.io demo bar: play, volume, time left; settings, PiP,
+    // fullscreen right; thin progress line above (CSS wraps it full-width).
+    controls: [
+      'play-large', 'play', 'mute', 'volume', 'current-time',
+      'progress', 'settings', 'pip', 'fullscreen',
+    ],
     settings: isTouch ? ['quality', 'speed'] : ['quality', 'speed', 'loop'],
     seekTime: 10,
     speed: { selected: 1, options: [0.5, 0.75, 1, 1.25, 1.5, 2] },
