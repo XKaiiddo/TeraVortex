@@ -197,6 +197,8 @@ function renderResult(res) {
   if (res.status === 200) badges.push(`<span class="badge badge-success badge-sm gap-1"><i data-lucide="check" class="size-3"></i>200</span>`);
   if (f.category_name) badges.push(`<span class="badge badge-ghost badge-sm">${esc(f.category_name)}</span>`);
   if (stream.quality_served) badges.push(`<span class="badge badge-primary badge-sm">${esc(stream.quality_served)}p</span>`);
+  const isPreview = Boolean(stream.anonymous_preview);
+  if (isPreview) badges.push(`<span class="badge badge-warning badge-sm">Preview ${esc(Math.round(stream.window_seconds || 30))}s / ${esc(f.duration_hms || '')}</span>`);
 
   output.innerHTML = `
     <div class="min-w-0 space-y-6">
@@ -217,7 +219,7 @@ function renderResult(res) {
             <label class="flex items-center gap-1 text-xs">
               <span class="text-base-content/60">Quality</span>
               <select id="player-quality" class="select select-xs">
-                ${[360, 480].map((q) =>
+                ${[360, 480, 720, 1080].map((q) =>
                   `<option value="${q}" ${q === Number(stream.quality_served || 480) ? 'selected' : ''}>${q}p${q === 480 ? ' (max)' : ''}</option>`).join('')}
               </select>
             </label>
@@ -256,10 +258,10 @@ function renderResult(res) {
             <button id="play-btn" class="btn btn-primary btn-sm gap-2">
               <i data-lucide="play" class="size-4"></i> Play stream
             </button>
-            ${proxy.download ? `<a href="${esc(proxy.download)}" class="btn btn-secondary btn-sm gap-2"><i data-lucide="download" class="size-4"></i> Download</a>` : ''}
+            ${proxy.download ? `<a href="${esc(proxy.download)}" class="btn btn-secondary btn-sm gap-2"><i data-lucide="download" class="size-4"></i> ${isPreview ? 'Download preview' : 'Download'}</a>` : ''}
             ${res.download_url ? `<a href="${esc(res.download_url)}" class="btn btn-accent btn-sm gap-2"><i data-lucide="zap" class="size-4"></i> Direct file</a>` : ''}
           </div>
-          <p class="text-xs text-base-content/50">Stream quality served: ${esc(stream.quality_served ?? '—')}p — bina sign-in TeraBox max 480p deta hai, isliye 720p/1080p/4K option nahi dikhaya.</p>
+          <p class="text-xs text-base-content/50">Stream quality served: ${esc(stream.quality_served ?? '—')}p${isPreview ? ` — bina sign-in TeraBox sirf ~${esc(Math.round(stream.window_seconds || 30))}s preview deta hai. Full video ke liye upar apna ndus cookie daalo, phir Resolve karo.` : ''}</p>
         </div>
       </div>
 
@@ -319,7 +321,7 @@ function wirePlayerControls(res) {
       const r = await fetch('/api/resolve', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ url: link, quality: Number(e.target.value), dlink: false }),
+        body: JSON.stringify({ url: link, quality: Number(e.target.value), dlink: false, cookie: document.querySelector('#ndus')?.value.trim() || undefined }),
       });
       const data = await r.json();
       if (data.success && data.proxy?.playlist) {
@@ -413,6 +415,7 @@ async function resolve(link) {
         quality: Number($('#quality').value),
         recursive: $('#recursive').checked,
         dlink: $('#want-dlink').checked,
+        cookie: $('#ndus')?.value.trim() || undefined,
       }),
     });
     const data = await res.json();

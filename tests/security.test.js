@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { parseLink, KNOWN_DOMAINS } from '../lib/terabox.js';
 import {
   encodeToken, decodeToken, isAllowedSegmentUrl, route, RATE_LIMIT_PER_MIN,
+  encryptCookie, decryptCookie,
 } from '../lib/app.js';
 
 const b64 = (s) => Buffer.from(s, 'utf8').toString('base64url');
@@ -79,4 +80,13 @@ test('route: /api/thumbnail refuses non-allowlisted host without fetching', asyn
   });
   assert.equal(out.status, 403);
   assert.equal(isAllowedSegmentUrl('https://data.terabox.com/thumbnail/abc'), true);
+});
+
+test('cookie: encrypted in token, roundtrip, tamper rejected', () => {
+  const blob = encryptCookie('demo-ndus-value');
+  assert.ok(blob && !blob.includes('demo-ndus-value'));
+  assert.equal(decryptCookie(blob), 'demo-ndus-value');
+  assert.equal(decryptCookie(`${blob}x`), null);
+  assert.equal(encryptCookie(null), undefined);
+  assert.equal(decryptCookie(undefined), null);
 });
