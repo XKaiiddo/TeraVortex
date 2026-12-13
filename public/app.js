@@ -357,11 +357,17 @@ function renderResult(res) {
                 <i data-lucide="play" class="size-7"></i>
               </button>
             </span>
-            <video-player id="player-wrap" class="absolute inset-0 hidden">
-              <video-neutral-skin style="display: block; width: 100%; aspect-ratio: 16 / 9; --media-controls-before-start: visible;">
-                <hlsjs-video id="player" playsinline poster="${esc(thumbUrl)}"><a href="https://videojs.org/help">Video player not working?</a></hlsjs-video>
-              </video-neutral-skin>
-            </video-player>
+            <!-- Plain div wrapper: Tailwind "hidden" does not hide the
+                 <video-player> custom element (its own display wins), so
+                 the skin covered the thumbnail and swallowed the play tap
+                 before any source was set. A div hides reliably. -->
+            <div id="player-wrap" class="absolute inset-0 hidden">
+              <video-player class="block h-full w-full">
+                <video-neutral-skin style="display: block; width: 100%; aspect-ratio: 16 / 9; --media-controls-before-start: visible;">
+                  <hlsjs-video id="player" playsinline poster="${esc(thumbUrl)}"><a href="https://videojs.org/help">Video player not working?</a></hlsjs-video>
+                </video-neutral-skin>
+              </video-player>
+            </div>
           </figure>
           <div class="space-y-3 bg-base-200 p-3">
             <div class="grid grid-cols-4 gap-2">
@@ -623,8 +629,10 @@ function play(url, { seekTo = 0, autoplay = true, resumeToast = false, onFail = 
   const target = clampSeek(seekTo);
   let seeked = false;
   const applySeek = () => {
-    if (seeked || !target) return;
+    if (seeked) return;
     seeked = true;
+    // No resume target: still must start playback here — the immediate
+    // play() below runs before hls.js has attached and silently rejects.
     const t = clampSeek(target);
     if (t > 1) {
       video.currentTime = t;

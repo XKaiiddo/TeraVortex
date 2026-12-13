@@ -1,6 +1,6 @@
 {
   "name": "teravortex",
-  "version": "1.13.0",
+  "version": "1.13.1",
   "private": false,
   "description": "Free TeraBox link resolver, Video.js Neutral HLS video player and fast proxy downloader \u2014 files, folders, every mirror domain, works in India.",
   "type": "module",
