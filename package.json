@@ -1,8 +1,8 @@
 {
   "name": "teravortex",
-  "version": "1.12.0",
+  "version": "1.13.0",
   "private": false,
-  "description": "Free TeraBox link resolver, Plyr HLS video player and fast proxy downloader \u2014 files, folders, every mirror domain, works in India.",
+  "description": "Free TeraBox link resolver, Video.js Neutral HLS video player and fast proxy downloader \u2014 files, folders, every mirror domain, works in India.",
   "type": "module",
   "engines": {
     "node": ">=18.17"
@@ -24,7 +24,7 @@
     "terabox-india",
     "hls",
     "m3u8",
-    "plyr",
+    "videojs",
     "video-player",
     "file-explorer",
     "daisyui",

@@ -14,7 +14,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>TeraVortex — TeraBox link resolver, streamer & downloader</title>
-  <meta name="description" content="TeraVortex — free TeraBox link resolver, online video player and fast downloader. Paste any TeraBox, Terasharefile, Nephobox or 1024Tera share link to stream in the Plyr player, browse folders in a file explorer and download files fast. Works in India, files and folders, every mirror domain, with a free API." />
+  <meta name="description" content="TeraVortex — free TeraBox link resolver, online video player and fast downloader. Paste any TeraBox, Terasharefile, Nephobox or 1024Tera share link to stream in the Video.js player, browse folders in a file explorer and download files fast. Works in India, files and folders, every mirror domain, with a free API." />
   <meta name="keywords" content="terabox downloader, terabox link resolver, terabox video player, terabox direct download, terasharefile downloader, nephobox downloader, 1024tera downloader, terabox india, terabox stream online, hls proxy, m3u8 player, file explorer, terabox api, free terabox downloader, teravortex" />
   <meta name="author" content="Kaiiddo" />
   <meta name="robots" content="index, follow" />
@@ -28,7 +28,7 @@
   <meta property="og:image" content="https://teravortex.vercel.app/favicon.svg" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="TeraVortex — TeraBox Resolver, Player & Downloader" />
-  <meta name="twitter:description" content="Free TeraBox link resolver with Plyr video player, file explorer and fast proxy download." />
+  <meta name="twitter:description" content="Free TeraBox link resolver with Video.js video player, file explorer and fast proxy download." />
   <script type="application/ld+json">
   {"@context":"https://schema.org","@type":"WebApplication","name":"TeraVortex","url":"https://teravortex.vercel.app/","applicationCategory":"MultimediaApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Kaiiddo"},"description":"Free TeraBox share link resolver, HLS video player and fast downloader for files and folders across every mirror domain."}
   </script>
@@ -39,7 +39,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="https://cdn.plyr.io/3.7.8/plyr.css" />
+  <!-- Video.js 10 Neutral skin (CDN installation, exact docs pattern) -->
+  <script type="module" src="https://cdn.jsdelivr.net/npm/@videojs/cdn@10.9.0/video-neutral.js"></script>
+  <script type="module" src="https://cdn.jsdelivr.net/npm/@videojs/cdn@10.9.0/media/hlsjs-video.js"></script>
   <link href="https://cdn.jsdelivr.net/npm/daisyui@5" rel="stylesheet" type="text/css" />
   <link href="https://cdn.jsdelivr.net/npm/daisyui@5/themes.css" rel="stylesheet" type="text/css" />
   <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
@@ -53,46 +55,6 @@
     .mockup-code { overflow-x: auto; }
     .mockup-code pre { min-width: 0; }
     .input input, .input input::placeholder { font-size: 1rem; line-height: 1.5rem; }
-    /* Exact plyr.io demo look: Plyr default theme, thin progress line,
-       soft bottom gradient, rounded corners, white icons. */
-    :root {
-      --plyr-color-main: #00b2ff;
-      --plyr-video-background: #000;
-      --plyr-video-controls-background: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.75));
-      --plyr-range-track-height: 3px;
-      --plyr-range-thumb-height: 12px;
-      --plyr-range-thumb-width: 12px;
-      --plyr-control-spacing: 6px;
-      --plyr-control-radius: 8px;
-    }
-    .plyr { height: 100%; width: 100%; border-radius: 16px; overflow: hidden; font-family: inherit; }
-    .plyr__video-wrapper { height: 100%; }
-    .plyr video { height: 100%; object-fit: contain; }
-    .plyr__controls { padding: 28px 10px 8px; flex-wrap: wrap; }
-    .plyr__progress__container { order: -1; flex: 1 1 100%; margin: 0 2px 4px; }
-    .plyr__controls [data-plyr="settings"] { margin-left: auto; }
-    .plyr__time { font-size: 14px; }
-    .plyr__control--overlaid { background: rgba(0,178,255,.9); width: 64px; height: 64px; }
-    #stage { border-radius: 16px; }
-    #player-title { position: absolute; top: 0; left: 0; right: 0; z-index: 5; padding: 14px 16px 28px;
-      background: linear-gradient(rgba(0,0,0,.55), rgba(0,0,0,0)); color: #fff; font-size: 15px; font-weight: 500;
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
-    /* Mobile / touch: one simple bar — progress on its own full-width row
-       above play, time, settings and fullscreen. Nothing overlaps. */
-    @media (max-width: 640px), (pointer: coarse) and (max-width: 900px) {
-      .plyr__controls { flex-wrap: wrap; padding: 10px 8px 8px; }
-      .plyr__progress__container { order: -1; flex: 1 1 100%; margin: 0 2px 2px; }
-      .plyr__progress input[type="range"] { height: 28px; }
-      .plyr__time { font-size: 13px; padding: 0 2px; white-space: nowrap; }
-      .plyr__tooltip { display: none !important; }
-      .plyr__volume input[type="range"],
-      .plyr__controls [data-plyr="restart"],
-      .plyr__controls [data-plyr="rewind"],
-      .plyr__controls [data-plyr="fast-forward"],
-      .plyr__controls [data-plyr="airplay"],
-      .plyr__controls [data-plyr="captions"] { display: none !important; }
-      .plyr__controls .plyr__control { min-width: 40px; min-height: 40px; padding: 8px; }
-    }
   </style>
 </head>
 
@@ -292,7 +254,7 @@
               <div class="grid size-10 place-items-center rounded-lg bg-accent/15 text-accent">
                 <i data-lucide="play-circle" class="size-5"></i>
               </div>
-              <h3 class="card-title text-base">Plyr video player</h3>
+              <h3 class="card-title text-base">Video.js player</h3>
               <p class="text-sm text-base-content/70">A proper player with 10s/20s skip, speed control, quality switch, PiP, fullscreen and resume where you left off.</p>
             </div>
           </div>
@@ -703,8 +665,6 @@
   <div id="toasts" class="toast toast-end toast-bottom z-[60]"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/lucide@latest/dist/umd/lucide.js"></script>
-  <script src="https://cdn.plyr.io/3.7.8/plyr.polyfilled.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/hls.js@1"></script>
   <script src="/app.js"></script>
 </body>
 </html>

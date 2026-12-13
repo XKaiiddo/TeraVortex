@@ -4,8 +4,6 @@ const $ = (sel, root = document) => root.querySelector(sel);
 const output = $('#output');
 const toasts = $('#toasts');
 
-let player = null;
-let plyr = null;
 let lastResult = null;
 let currentQuality = null;
 let currentPlaylist = null;
@@ -332,8 +330,6 @@ function wireDlinkPanel(res) {
 
 function renderResult(res) {
   lastResult = res;
-  if (player) { player.destroy(); player = null; }
-  if (plyr) { try { plyr.destroy(); } catch { /* ignore */ } plyr = null; }
   currentQuality = Number(res.stream?.quality_served) || null;
   currentPlaylist = res.proxy?.playlist || null;
   const f = res.file || {};
@@ -361,9 +357,11 @@ function renderResult(res) {
                 <i data-lucide="play" class="size-7"></i>
               </button>
             </span>
-            <video id="player" class="absolute inset-0 hidden h-full w-full bg-black" controls playsinline
-                   poster="${esc(thumbUrl)}"></video>
-            <div id="player-title" class="hidden">${esc(f.name || '')}</div>
+            <video-player id="player-wrap" class="absolute inset-0 hidden">
+              <video-neutral-skin style="display: block; width: 100%; aspect-ratio: 16 / 9; --media-controls-before-start: visible;">
+                <hlsjs-video id="player" playsinline poster="${esc(thumbUrl)}"><a href="https://videojs.org/help">Video player not working?</a></hlsjs-video>
+              </video-neutral-skin>
+            </video-player>
           </figure>
           <div class="space-y-3 bg-base-200 p-3">
             <div class="grid grid-cols-4 gap-2">
@@ -438,8 +436,7 @@ function renderResult(res) {
   const startInline = () => {
     $('#stage-thumb')?.classList.add('hidden');
     $('#stage-overlay')?.classList.add('hidden');
-    $('#player')?.classList.remove('hidden');
-    $('#player-title')?.classList.remove('hidden');
+    $('#player-wrap')?.classList.remove('hidden');
     const key = `teravortex-pos:${res.file?.name || res.query?.surl || 'video'}`;
     let saved = 0;
     try { saved = Number(localStorage.getItem(key) || 0); } catch { saved = 0; }
@@ -498,6 +495,10 @@ function wirePlayerControls(res) {
   });
   $('#player-speed')?.addEventListener('change', (e) => {
     video.playbackRate = Number(e.target.value) || 1;
+  });
+  video.addEventListener('ratechange', () => {
+    const sel = $('#player-speed');
+    if (sel && Number(sel.value) !== video.playbackRate) sel.value = String(video.playbackRate);
   });
   // One switch path for manual picks and Auto adaptation.
   async function switchQuality(want, { auto = false } = {}) {
@@ -591,10 +592,10 @@ function wirePlayerControls(res) {
     clearTimeout(stallTimer);
     stallTimer = setTimeout(() => {
       if (video.paused || video.ended || video.readyState >= 3) return;
-      if (stallRetries < 1 && player) {
+      if (stallRetries < 1 && video.engine) {
         stallRetries += 1;
         toast('Buffering… retrying stream', 'warning');
-        try { player.startLoad(); } catch { /* ignore */ }
+        try { video.engine.startLoad(); } catch { /* ignore */ }
         armStall();
       } else if (video._onFail) {
         const fail = video._onFail; video._onFail = null; fail();
@@ -612,69 +613,12 @@ function wirePlayerControls(res) {
   video.addEventListener('stalled', armStall);
   video.addEventListener('playing', () => { clearTimeout(stallTimer); stallRetries = 0; });
 
-  let lastTap = 0;
-  video.addEventListener('click', (e) => {
-    const now = Date.now();
-    if (now - lastTap < 350) {
-      const rect = video.getBoundingClientRect();
-      const x = (e.clientX - rect.left) / rect.width;
-      if (x < 0.35) video.currentTime = clampSeek(video.currentTime - 10, res);
-      else if (x > 0.65) video.currentTime = clampSeek(video.currentTime + 10, res);
-    }
-    lastTap = now;
-  });
-}
-
-function initPlyr(video, res) {
-  if (!window.Plyr) return null;
-  if (plyr) return plyr; // keep one instance across quality switches
-  const opts = qualityOptions(res);
-  // Mobile/touch gets one simple bar: play, progress, time, settings,
-  // fullscreen. Skip buttons live below the player as big touch targets.
-  const isTouch = window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 640;
-  plyr = new window.Plyr(video, {
-    // Exact plyr.io demo bar: play, volume, time left; settings, PiP,
-    // fullscreen right; thin progress line above (CSS wraps it full-width).
-    controls: [
-      'play-large', 'play', 'mute', 'volume', 'current-time',
-      'progress', 'settings', 'pip', 'fullscreen',
-    ],
-    settings: isTouch ? ['quality', 'speed'] : ['quality', 'speed', 'loop'],
-    seekTime: 10,
-    speed: { selected: 1, options: [0.5, 0.75, 1, 1.25, 1.5, 2] },
-    quality: {
-      default: Number(res?.stream?.quality_served || opts[opts.length - 1]),
-      options: opts,
-      forced: true,
-      onChange: (q) => {
-        const sel = $('#player-quality');
-        if (sel && Number(sel.value) !== q) {
-          sel.value = String(q);
-          sel.dispatchEvent(new Event('change'));
-        }
-      },
-    },
-    keyboard: { focused: true, global: false },
-    // No tooltips on touch — the "Play" label used to stick on screen.
-    tooltips: { controls: !isTouch, seek: !isTouch },
-    invertTime: false,
-    toggleInvert: true,
-    ratio: '16:9',
-  });
-  // Keep the Speed selector below the player in sync with Plyr's menu.
-  plyr.on('ratechange', () => {
-    const sel = $('#player-speed');
-    if (sel && Number(sel.value) !== video.playbackRate) sel.value = String(video.playbackRate);
-  });
-  return plyr;
 }
 
 function play(url, { seekTo = 0, autoplay = true, resumeToast = false, onFail = null } = {}) {
   const video = $('#player');
   if (!video || !url) return;
   video._onFail = onFail;
-  if (player) { player.destroy(); player = null; }
-  initPlyr(video, lastResult);
 
   const target = clampSeek(seekTo);
   let seeked = false;
@@ -694,39 +638,20 @@ function play(url, { seekTo = 0, autoplay = true, resumeToast = false, onFail = 
     }
     if (autoplay) video.play().catch(() => {});
   };
-  // Always wait for the NEW source's metadata — readyState here still
-  // describes the previous stream and seeking then is what stalled at 0:00.
+  // Always wait for the NEW source's metadata before seeking.
   video.addEventListener('loadedmetadata', applySeek, { once: true });
   video.addEventListener('canplay', applySeek, { once: true });
+  video.addEventListener('error', () => {
+    if (video._onFail) { const f = video._onFail; video._onFail = null; f(); }
+    else toast('Stream error — try again or pick a lower quality', 'error');
+  }, { once: true });
 
-  if (window.Hls && window.Hls.isSupported()) {
-    player = new window.Hls({
-      enableWorker: true,
-      lowLatencyMode: false,
-      startFragPrefetch: true,
-      maxBufferLength: 60,
-      maxMaxBufferLength: 180,
-      maxBufferSize: 120 * 1000 * 1000,
-      fragLoadingMaxRetry: 6,
-      manifestLoadingMaxRetry: 4,
-      levelLoadingMaxRetry: 4,
-    });
-    player.on(window.Hls.Events.ERROR, (_e, data) => {
-      if (!data?.fatal) return;
-      if (data.type === window.Hls.ErrorTypes.MEDIA_ERROR && stallRetries < 1) {
-        stallRetries += 1;
-        try { player.recoverMediaError(); return; } catch { /* fall through */ }
-      }
-      if (video._onFail) { const f = video._onFail; video._onFail = null; f(); }
-      else toast(`stream error: ${data.details}`, 'error');
-    });
-    player.loadSource(url);
-    player.attachMedia(video);
-    if (autoplay && !target) video.play().catch(() => {});
-  } else {
-    video.src = url;
-    if (autoplay && !target) video.play().catch(() => {});
-  }
+  // Video.js hlsjs-video media: structured source, our playlist has no
+  // .m3u8 extension so the type is explicit. Clear first so re-loading
+  // the same URL (fallback) really reloads.
+  video.removeAttribute('src');
+  video.source = { src: url, type: 'application/vnd.apple.mpegurl' };
+  if (autoplay && !target) video.play().catch(() => {});
 }
 
 /* ───────────────────────── actions ───────────────────────── */
