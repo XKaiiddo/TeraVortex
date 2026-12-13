@@ -1,5 +1,15 @@
 <!doctype html>
 <html lang="en" data-theme="night">
+<script>
+  // Light/dark: saved choice wins, else OS preference, else night.
+  (function () {
+    try {
+      var saved = localStorage.getItem('teravortex-theme');
+      var theme = saved || (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'night');
+      document.documentElement.setAttribute('data-theme', theme);
+    } catch (e) { /* private mode: keep night */ }
+  })();
+</script>
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -26,7 +36,7 @@
   </style>
 </head>
 
-<body class="font-sans bg-base-200 text-base-content antialiased">
+<body class="font-sans bg-base-200 text-base-content antialiased overflow-x-hidden">
 
   <!-- ───────────────────────── nav ───────────────────────── -->
   <header class="sticky top-0 z-50 border-b border-base-300 bg-base-100">
@@ -49,6 +59,10 @@
         </ul>
       </div>
       <div class="navbar-end gap-2">
+        <button id="theme-toggle" type="button" class="btn btn-ghost btn-sm btn-square"
+                aria-label="Toggle light / dark mode" title="Light / dark mode">
+          <i data-lucide="sun-moon" class="size-4"></i>
+        </button>
         <a class="btn btn-ghost btn-sm gap-2" href="https://github.com/XKaiiddo/TeraVortex" target="_blank" rel="noreferrer">
           <i data-lucide="git-branch" class="size-4"></i><span class="hidden sm:inline">GitHub</span>
         </a>
@@ -66,12 +80,12 @@
       <div class="pointer-events-none absolute -left-32 -top-32 size-96 rounded-full bg-primary/20 blur-3xl"></div>
       <div class="pointer-events-none absolute -right-24 top-24 size-80 rounded-full bg-secondary/20 blur-3xl"></div>
 
-      <div class="relative mx-auto max-w-5xl px-4 pb-14 pt-16 text-center sm:pt-24">
+      <div class="relative mx-auto w-full max-w-5xl px-4 pb-14 pt-10 text-center sm:pt-24">
         <div class="badge badge-primary badge-outline badge-sm mb-5 gap-1">
           <i data-lucide="sparkles" class="size-3"></i> every terabox mirror, one endpoint
         </div>
 
-        <h1 class="text-4xl font-bold leading-tight tracking-tight sm:text-6xl">
+        <h1 class="text-3xl font-bold leading-tight tracking-tight sm:text-6xl">
           TeraBox links in.<br class="hidden sm:block" />
           <span class="text-primary">Stream and JSON out.</span>
         </h1>
@@ -90,12 +104,12 @@
               <span class="label-text-alt text-base-content/50">/s/… · ?surl=… · bare token</span>
             </label>
 
-            <div class="join w-full">
+            <div class="join join-vertical w-full sm:join-horizontal">
               <span class="join-item hidden items-center border border-base-300 bg-base-200 px-3 sm:flex">
                 <i data-lucide="link" class="size-4 text-base-content/60"></i>
               </span>
               <input id="link" name="link" type="text" autocomplete="off" spellcheck="false"
-                     class="input input-bordered join-item w-full flex-1 font-mono text-sm"
+                     class="input input-bordered join-item w-full min-w-0 flex-1 font-mono text-sm"
                      placeholder="https://terasharefile.com/s/XXXXXXXXXXXXXX" />
               <button id="resolve-btn" type="submit" class="btn btn-primary join-item gap-2">
                 <span id="resolve-btn-label">Resolve</span>
@@ -140,7 +154,7 @@
           </div>
         </form>
 
-        <div class="mt-10 grid grid-cols-3 gap-4 text-center">
+        <div class="mt-10 grid grid-cols-3 gap-2 text-center sm:gap-4">
           <div>
             <div class="text-2xl font-semibold">30+</div>
             <div class="text-xs text-base-content/50">mirror domains</div>
@@ -158,7 +172,7 @@
     </section>
 
     <!-- ───────────────────────── result ───────────────────────── -->
-    <section id="output" class="mx-auto max-w-6xl px-4 pb-20"></section>
+    <section id="output" class="mx-auto w-full max-w-6xl px-4 pb-20"></section>
 
     <!-- ───────────────────────── features ───────────────────────── -->
     <section id="features" class="border-t border-base-300 bg-base-100/40">

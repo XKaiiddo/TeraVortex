@@ -18,6 +18,17 @@ function icons() {
   if (window.lucide) window.lucide.createIcons();
 }
 
+/* Light/dark toggle — DaisyUI data-theme, persisted. */
+document.addEventListener('DOMContentLoaded', () => {
+  $('#theme-toggle')?.addEventListener('click', () => {
+    const next = document.documentElement.getAttribute('data-theme') === 'light'
+      ? 'night' : 'light';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem('teravortex-theme', next); } catch { /* ignore */ }
+    toast(next === 'light' ? 'Light mode on' : 'Dark mode on');
+  });
+});
+
 function toast(message, kind = 'info') {
   const el = document.createElement('div');
   el.className = `alert alert-${kind} shadow-lg text-sm`;
@@ -49,6 +60,21 @@ async function copy(text, label = 'Copied') {
 
 /* ───────────────────────── render ───────────────────────── */
 
+function errorHint(res) {
+  const errno = Number(res.error?.errno);
+  if (errno === 460030) {
+    return 'This share looks deleted or expired (errno 460030). Check the link, or ask the sender for a fresh one.';
+  }
+  if (errno === -1 || res.status === 502) {
+    return 'Network failure reaching TeraBox mirrors — the share may still exist. Wait a minute and try again.';
+  }
+  if (errno === -2) {
+    return 'TeraBox throttled the request (no share data returned). Wait a minute and retry.';
+  }
+  if (res.status === 429) return 'Too many requests — wait a minute and try again.';
+  return 'Check the link, or confirm the share is still public.';
+}
+
 function renderError(res, link) {
   output.innerHTML = `
     <div class="card border border-error/40 bg-base-100 shadow-xl">
@@ -66,10 +92,7 @@ function renderError(res, link) {
         <div class="alert alert-error text-sm">
           <span>${esc(res.error?.message || res.error?.errmsg || 'unknown error')}</span>
         </div>
-        <p class="text-xs text-base-content/50">
-          Check the link, or confirm the share is still public. Deleted and expired shares
-          answer errno 460030.
-        </p>
+        <p class="text-xs text-base-content/50">${errorHint(res)}</p>
       </div>
     </div>`;
   icons();
@@ -198,7 +221,25 @@ function renderResult(res) {
       <div class="grid gap-6 lg:grid-cols-3">
         <div class="card border border-base-300 bg-base-100 lg:col-span-2">
           <div class="card-body p-0">
-            <video id="player" class="aspect-video w-full rounded-b-box bg-black" controls playsinline></video>
+            <video id="player" class="aspect-video w-full bg-black" controls playsinline
+                   poster="${esc(f.thumbnail || '')}"></video>
+            <div class="flex flex-wrap items-center gap-2 p-3">
+              <label class="flex items-center gap-1 text-xs">
+                <span class="text-base-content/60">Quality</span>
+                <select id="player-quality" class="select select-bordered select-xs">
+                  ${[360, 480, 720, 1080].map((q) =>
+                    `<option value="${q}" ${q === Number(stream.quality_served || 480) ? 'selected' : ''}>${q}p</option>`).join('')}
+                </select>
+              </label>
+              <label class="flex items-center gap-1 text-xs">
+                <span class="text-base-content/60">Speed</span>
+                <select id="player-speed" class="select select-bordered select-xs">
+                  ${[0.5, 0.75, 1, 1.25, 1.5, 2].map((v) =>
+                    `<option value="${v}" ${v === 1 ? 'selected' : ''}>${v}×</option>`).join('')}
+                </select>
+              </label>
+              <span class="ml-auto text-xs text-base-content/40">double-tap sides: ±10s</span>
+            </div>
           </div>
         </div>
 
@@ -292,6 +333,7 @@ function renderResult(res) {
 
   $('#copy-json')?.addEventListener('click', () => copy(JSON.stringify(lastResult, null, 2), 'JSON copied'));
   $('#play-btn')?.addEventListener('click', () => play(proxy.playlist));
+  wirePlayerControls(res);
   output.querySelectorAll('[data-copy]').forEach((btn) => {
     btn.addEventListener('click', () => copy(btn.dataset.copy || '', 'Playlist URL copied'));
   });
@@ -306,6 +348,71 @@ function renderResult(res) {
 
   output.scrollIntoView({ behavior: 'smooth', block: 'start' });
   if (proxy.playlist) play(proxy.playlist);
+}
+
+function wirePlayerControls(res) {
+  const video = $('#player');
+  if (!video) return;
+  const key = `teravortex-pos:${res.file?.name || res.query?.surl || 'video'}`;
+
+  $('#player-speed')?.addEventListener('change', (e) => {
+    video.playbackRate = Number(e.target.value) || 1;
+  });
+  $('#player-quality')?.addEventListener('change', async (e) => {
+    // Quality lives inside the signed token, so re-resolve at the new quality.
+    const link = res.query?.canonical_url;
+    if (!link) return;
+    toast(`Switching to ${e.target.value}p…`);
+    try {
+      const r = await fetch('/api/resolve', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ url: link, quality: Number(e.target.value), dlink: false }),
+      });
+      const data = await r.json();
+      if (data.success && data.proxy?.playlist) {
+        const at = video.currentTime;
+        play(data.proxy.playlist);
+        video.addEventListener('loadedmetadata', () => { video.currentTime = at; }, { once: true });
+      } else {
+        toast(data.error?.message || 'quality not available', 'warning');
+      }
+    } catch (err) {
+      toast(`quality switch failed: ${err.message}`, 'error');
+    }
+  });
+
+  // resume position
+  video.addEventListener('timeupdate', () => {
+    if (video.currentTime > 5 && !video.ended) {
+      try { localStorage.setItem(key, String(Math.floor(video.currentTime))); } catch { /* ignore */ }
+    }
+  });
+  video.addEventListener('ended', () => {
+    try { localStorage.removeItem(key); } catch { /* ignore */ }
+  });
+  video.addEventListener('loadedmetadata', () => {
+    try {
+      const saved = Number(localStorage.getItem(key) || 0);
+      if (saved > 5 && saved < video.duration - 5) {
+        video.currentTime = saved;
+        toast(`Resumed at ${Math.floor(saved / 60)}:${String(saved % 60).padStart(2, '0')}`);
+      }
+    } catch { /* ignore */ }
+  }, { once: true });
+
+  // double-tap / double-click seek: left third -10s, right third +10s
+  let lastTap = 0;
+  video.addEventListener('click', (e) => {
+    const now = Date.now();
+    if (now - lastTap < 350) {
+      const rect = video.getBoundingClientRect();
+      const x = (e.clientX - rect.left) / rect.width;
+      if (x < 0.35) video.currentTime = Math.max(0, video.currentTime - 10);
+      else if (x > 0.65) video.currentTime = Math.min(video.duration || 0, video.currentTime + 10);
+    }
+    lastTap = now;
+  });
 }
 
 function play(url) {

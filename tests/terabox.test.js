@@ -505,10 +505,20 @@ test('unknown endpoint answers 404 JSON', async () => {
   assert.equal(JSON.parse(res.body).success, false);
 });
 
-test('OPTIONS is answered for CORS preflight', async () => {
-  const res = await route({ method: 'OPTIONS', path: '/api/resolve', query: {}, origin: 'http://x' });
-  assert.equal(res.status, 204);
-  assert.equal(res.headers['access-control-allow-origin'], '*');
+test('OPTIONS is answered for CORS preflight (same-origin only by default)', async () => {
+  const same = await route({
+    method: 'OPTIONS', path: '/api/resolve', query: {},
+    headers: { origin: 'http://x' }, origin: 'http://x',
+  });
+  assert.equal(same.status, 204);
+  assert.equal(same.headers['access-control-allow-origin'], 'http://x');
+
+  const cross = await route({
+    method: 'OPTIONS', path: '/api/resolve', query: {},
+    headers: { origin: 'https://evil.example' }, origin: 'http://x',
+  });
+  assert.equal(cross.status, 204);
+  assert.equal(cross.headers['access-control-allow-origin'], undefined);
 });
 
 test('quality map exposes what anonymous sessions can get', () => {

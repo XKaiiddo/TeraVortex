@@ -1,6 +1,6 @@
 {
   "name": "teravortex",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": false,
   "description": "TeraBox share link resolver, HLS proxy and JSON API. Educational use only.",
   "type": "module",

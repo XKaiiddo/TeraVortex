@@ -52,7 +52,7 @@
 
 | | Feature |
 |---|---|
-| 🔗 | **Every known mirror** — `terabox.com`, `.app`, `.net`, `.fun`, `.space`, `1024tera.com`, `1024terabox.com`, `teraboxshare.com`, `teraboxurl.com`, `teraboxlink.com`, `terasharelink.com`, `dumbox.com`, `4funbox.com`, `mirrobox.com`, `freeterabox.com` + more |
+| 🔗 | **Every known mirror** — `terabox.com`, `.app`, `.net`, `.fun`, `.space`, `1024tera.com`, `1024terabox.com`, `teraboxshare.com`, `teraboxurl.com`, `teraboxlink.com`, `terasharelink.com`, `dumbox.com`, `4funbox.com`, `mirrobox.com`, `freeterabox.com`, `terasharefile.com`, `terafileshare.com`, `nephobox.com`, `teraboxapp.com`, `momerybox.com`, `tibibox.com` + more |
 | 🧾 | **Full metadata** — author, avatar, country, share age, name, MD5, size, duration, resolution, 4 thumbnails |
 | 📁 | **Files *and* folders** — single files read from the page state; folder shares (including a folder that holds exactly one file) walk `/share/list`, optionally recursive |
 | 🎬 | **Working HLS stream** — re-signed and rewritten server-side, so it never dies with `400141` |
@@ -461,3 +461,21 @@ preflight).
   <sub>Built with Node, DaisyUI, Lexend and a healthy respect for other people's servers.</sub><br />
   <sub>⭐ Star the repo if it saved you an afternoon.</sub>
 </p>
+
+
+## 🔒 Security notes (v1.2.0)
+
+- Stream tokens are HMAC-signed and expire (`TOKEN_TTL_S`, default 1 h). Set
+  `TOKEN_SECRET` in production/serverless so tokens verify across instances.
+- `/api/segment` only proxies TeraBox mirror/CDN hosts (SSRF allowlist),
+  streams with a size cap (`MAX_SEGMENT_MB`), and forwards `Range` (206).
+- The `ndus` cookie is accepted only in a POST body, never via `?cookie=`.
+- `/api/resolve` is per-IP rate limited (`RATE_LIMIT_PER_MIN`, default 30,
+  answers `429` + `Retry-After`) and results are cached briefly
+  (`RESOLVE_CACHE_TTL_S`, default 300).
+- Request bodies are capped (`MAX_BODY_KB`, default 64 → `413`).
+- CORS is same-origin by default; set `CORS_ORIGIN` to allow other origins.
+- Mirror handling: folder listing / mediameta / streaming follow the mirror
+  host that answered the share page, with fallback across mirrors — a blocked
+  `www.terabox.com` no longer breaks folder shares. Network failures report
+  `502` / errno `-1`, distinct from deleted shares (`460030`).
