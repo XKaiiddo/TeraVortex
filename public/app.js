@@ -7,6 +7,33 @@ const toasts = $('#toasts');
 let player = null;
 let plyr = null;
 let lastResult = null;
+let currentQuality = null;
+let currentPlaylist = null;
+let stallTimer = null;
+let stallRetries = 0;
+
+const QUALITY_RUNGS = [360, 480, 720, 1080, 2160];
+function qualityOptions(res) {
+  const fromApi = res?.stream?.quality_options;
+  if (Array.isArray(fromApi) && fromApi.length) return fromApi.map(Number);
+  const w = Number(res?.file?.width) || 0; const h = Number(res?.file?.height) || 0;
+  const short = w && h ? Math.min(w, h) : 0;
+  if (!short) return [360, 480];
+  const opts = QUALITY_RUNGS.filter((q) => q <= short);
+  return opts.length ? opts : [360];
+}
+function playableWindow(res = lastResult) {
+  const v = $('#player');
+  const dur = Number(v?.duration) || Number(res?.file?.duration) || 0;
+  const win = Number(res?.stream?.window_seconds) || 0;
+  if (res?.stream?.anonymous_preview && win) return Math.min(dur || win, win);
+  return dur;
+}
+function clampSeek(t, res = lastResult) {
+  const max = playableWindow(res);
+  const x = Math.max(0, Number(t) || 0);
+  return max > 6 ? Math.min(x, max - 2) : x;
+}
 
 /* The visitor's own ndus cookie stays in this browser only. It is sent to
  * our API in a POST body (never a URL, never a log) and reused on every
@@ -302,6 +329,10 @@ function wireDlinkPanel(res) {
 
 function renderResult(res) {
   lastResult = res;
+  if (player) { player.destroy(); player = null; }
+  if (plyr) { try { plyr.destroy(); } catch { /* ignore */ } plyr = null; }
+  currentQuality = Number(res.stream?.quality_served) || null;
+  currentPlaylist = res.proxy?.playlist || null;
   const f = res.file || {};
   const s = res.share || {};
   const stream = res.stream || {};
@@ -311,7 +342,7 @@ function renderResult(res) {
   const badges = [];
   if (res.status === 200) badges.push(`<span class="badge badge-success badge-sm gap-1"><i data-lucide="check" class="size-3"></i>200</span>`);
   if (f.category_name) badges.push(`<span class="badge badge-ghost badge-sm">${esc(f.category_name)}</span>`);
-  if (stream.quality_served) badges.push(`<span class="badge badge-primary badge-sm">${esc(stream.quality_served)}p</span>`);
+  if (stream.quality_served) badges.push(`<span id="quality-badge" class="badge badge-primary badge-sm">${esc(stream.quality_served)}p</span>`);
   const isPreview = Boolean(stream.anonymous_preview);
   if (isPreview) badges.push(`<span class="badge badge-warning badge-sm">Preview ${esc(Math.round(stream.window_seconds || 30))}s / ${esc(f.duration_hms || '')}</span>`);
 
@@ -334,8 +365,8 @@ function renderResult(res) {
             <label class="flex items-center gap-1 text-xs">
               <span class="text-base-content/60">Quality</span>
               <select id="player-quality" class="select select-xs">
-                ${[360, 480, 720, 1080].map((q) =>
-                  `<option value="${q}" ${q === Number(stream.quality_served || 480) ? 'selected' : ''}>${q}p${q === 480 ? ' (max)' : ''}</option>`).join('')}
+                ${qualityOptions(res).map((q, i, arr) =>
+                  `<option value="${q}" ${q === Number(stream.quality_served || arr[arr.length - 1]) ? 'selected' : ''}>${q}p${i === arr.length - 1 ? ' (max)' : ''}</option>`).join('')}
               </select>
             </label>
             <label class="flex items-center gap-1 text-xs">
@@ -381,7 +412,7 @@ function renderResult(res) {
             ${proxy.download ? `<a href="${esc(proxy.download)}" class="btn btn-secondary btn-sm gap-2"><i data-lucide="download" class="size-4"></i> ${isPreview ? 'Download preview' : 'Download'}</a>` : ''}
             ${res.download_url ? `<a href="${esc(res.download_url)}" class="btn btn-accent btn-sm gap-2"><i data-lucide="zap" class="size-4"></i> Direct file</a>` : ''}
           </div>
-          <p class="text-xs text-base-content/50">Stream quality served: ${esc(stream.quality_served ?? '—')}p${isPreview ? ` — without sign-in TeraBox only serves a ~${esc(Math.round(stream.window_seconds || 30))}s preview. For the full video, add your own ndus cookie above and resolve again.` : ''}</p>
+          <p id="quality-note" class="text-xs text-base-content/50">Stream quality served: ${esc(stream.quality_served ?? '—')}p${isPreview ? ` — without sign-in TeraBox only serves a ~${esc(Math.round(stream.window_seconds || 30))}s preview. For the full video, add your own ndus cookie above and resolve again.` : ''}</p>
         </div>
       </div>
 
@@ -398,7 +429,14 @@ function renderResult(res) {
     $('#stage-thumb')?.classList.add('hidden');
     $('#stage-overlay')?.classList.add('hidden');
     $('#player')?.classList.remove('hidden');
-    play(proxy.playlist);
+    const key = `teravortex-pos:${res.file?.name || res.query?.surl || 'video'}`;
+    let saved = 0;
+    try { saved = Number(localStorage.getItem(key) || 0); } catch { saved = 0; }
+    const win = playableWindow(res);
+    const resumeAt = saved > 5 && (!win || saved < win - 5) ? saved : 0;
+    currentQuality = Number(stream.quality_served) || null;
+    currentPlaylist = proxy.playlist;
+    play(proxy.playlist, { seekTo: resumeAt, resumeToast: resumeAt > 0 });
   };
   $('#play-btn')?.addEventListener('click', startInline);
   $('#thumb-play')?.addEventListener('click', startInline);
@@ -422,19 +460,28 @@ function renderResult(res) {
 }
 
 
+function syncQualityUi(served) {
+  const sel = $('#player-quality');
+  if (sel && served) sel.value = String(served);
+  const badge = $('#quality-badge');
+  if (badge && served) badge.textContent = `${served}p`;
+  const note = $('#quality-note');
+  if (note && served) note.textContent = `Stream quality served: ${served}p`;
+  currentQuality = served || currentQuality;
+}
+
 function wirePlayerControls(res) {
   const video = $('#player');
   if (!video) return;
   document.querySelectorAll('[data-skip]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const delta = Number(btn.dataset.skip) || 0;
-      video.currentTime = Math.min(Math.max(0, video.currentTime + delta), video.duration || Infinity);
+      video.currentTime = clampSeek(video.currentTime + delta, res);
     });
   });
   const key = `teravortex-pos:${res.file?.name || res.query?.surl || 'video'}`;
 
   $('#player-enhance')?.addEventListener('change', (e) => {
-    // Player-side sharpening only — not a real resolution increase.
     video.style.filter = e.target.checked ? 'contrast(1.08) saturate(1.15) brightness(1.02)' : '';
     toast(e.target.checked ? 'Enhance on (sharpen filter)' : 'Enhance off');
   });
@@ -442,30 +489,49 @@ function wirePlayerControls(res) {
     video.playbackRate = Number(e.target.value) || 1;
   });
   $('#player-quality')?.addEventListener('change', async (e) => {
-    // Quality lives inside the signed token, so re-resolve at the new quality.
     const link = res.query?.canonical_url;
-    if (!link) return;
-    toast(`Switching to ${e.target.value}p…`);
+    const want = Number(e.target.value);
+    if (!link || want === currentQuality) return;
+    const prevQuality = currentQuality;
+    const prevPlaylist = currentPlaylist;
+    const at = video.currentTime || 0;
+    const wasPlaying = !video.paused;
+    e.target.disabled = true;
+    toast(`Switching to ${want}p…`);
     try {
       const r = await fetch('/api/resolve', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ url: link, quality: Number(e.target.value), dlink: false, cookie: cookieField() || undefined }),
+        body: JSON.stringify({ url: link, quality: want, dlink: false, cookie: cookieField() || undefined }),
       });
       const data = await r.json();
       if (data.success && data.proxy?.playlist) {
-        const at = video.currentTime;
-        play(data.proxy.playlist);
-        video.addEventListener('loadedmetadata', () => { video.currentTime = at; }, { once: true });
+        const served = Number(data.stream?.quality_served) || want;
+        lastResult = data;
+        currentPlaylist = data.proxy.playlist;
+        syncQualityUi(served);
+        if (served !== want) toast(`${want}p is not available for this video — playing ${served}p`, 'warning');
+        play(data.proxy.playlist, {
+          seekTo: at, autoplay: wasPlaying,
+          onFail: () => {
+            toast(`Could not load ${served}p — back to ${prevQuality}p`, 'warning');
+            lastResult = res; currentPlaylist = prevPlaylist;
+            syncQualityUi(prevQuality);
+            play(prevPlaylist, { seekTo: at, autoplay: wasPlaying });
+          },
+        });
       } else {
+        syncQualityUi(prevQuality);
         toast(data.error?.message || 'quality not available', 'warning');
       }
     } catch (err) {
+      syncQualityUi(prevQuality);
       toast(`quality switch failed: ${err.message}`, 'error');
+    } finally {
+      e.target.disabled = false;
     }
   });
 
-  // resume position
   video.addEventListener('timeupdate', () => {
     if (video.currentTime > 5 && !video.ended) {
       try { localStorage.setItem(key, String(Math.floor(video.currentTime))); } catch { /* ignore */ }
@@ -474,25 +540,36 @@ function wirePlayerControls(res) {
   video.addEventListener('ended', () => {
     try { localStorage.removeItem(key); } catch { /* ignore */ }
   });
-  video.addEventListener('loadedmetadata', () => {
-    try {
-      const saved = Number(localStorage.getItem(key) || 0);
-      if (saved > 5 && saved < video.duration - 5) {
-        video.currentTime = saved;
-        toast(`Resumed at ${Math.floor(saved / 60)}:${String(saved % 60).padStart(2, '0')}`);
-      }
-    } catch { /* ignore */ }
-  }, { once: true });
 
-  // double-tap / double-click seek: left third -10s, right third +10s
+  // Stall watchdog: retry once, then hand back to the caller's fallback.
+  const armStall = () => {
+    clearTimeout(stallTimer);
+    stallTimer = setTimeout(() => {
+      if (video.paused || video.ended || video.readyState >= 3) return;
+      if (stallRetries < 1 && player) {
+        stallRetries += 1;
+        toast('Buffering… retrying stream', 'warning');
+        try { player.startLoad(); } catch { /* ignore */ }
+        armStall();
+      } else if (video._onFail) {
+        const fail = video._onFail; video._onFail = null; fail();
+      } else {
+        toast('Stream is buffering — check your connection or pick a lower quality', 'warning');
+      }
+    }, 8000);
+  };
+  video.addEventListener('waiting', armStall);
+  video.addEventListener('stalled', armStall);
+  video.addEventListener('playing', () => { clearTimeout(stallTimer); stallRetries = 0; });
+
   let lastTap = 0;
   video.addEventListener('click', (e) => {
     const now = Date.now();
     if (now - lastTap < 350) {
       const rect = video.getBoundingClientRect();
       const x = (e.clientX - rect.left) / rect.width;
-      if (x < 0.35) video.currentTime = Math.max(0, video.currentTime - 10);
-      else if (x > 0.65) video.currentTime = Math.min(video.duration || 0, video.currentTime + 10);
+      if (x < 0.35) video.currentTime = clampSeek(video.currentTime - 10, res);
+      else if (x > 0.65) video.currentTime = clampSeek(video.currentTime + 10, res);
     }
     lastTap = now;
   });
@@ -500,10 +577,8 @@ function wirePlayerControls(res) {
 
 function initPlyr(video, res) {
   if (!window.Plyr) return null;
-  if (plyr) {
-    try { plyr.destroy(); } catch { /* already gone */ }
-    plyr = null;
-  }
+  if (plyr) return plyr; // keep one instance across quality switches
+  const opts = qualityOptions(res);
   plyr = new window.Plyr(video, {
     controls: [
       'play-large', 'restart', 'rewind', 'play', 'fast-forward',
@@ -514,8 +589,8 @@ function initPlyr(video, res) {
     seekTime: 10,
     speed: { selected: 1, options: [0.5, 0.75, 1, 1.25, 1.5, 2] },
     quality: {
-      default: Number(res?.stream?.quality_served || 480),
-      options: [360, 480, 720, 1080],
+      default: Number(res?.stream?.quality_served || opts[opts.length - 1]),
+      options: opts,
       forced: true,
       onChange: (q) => {
         const sel = $('#player-quality');
@@ -534,14 +609,36 @@ function initPlyr(video, res) {
   return plyr;
 }
 
-function play(url) {
+function play(url, { seekTo = 0, autoplay = true, resumeToast = false, onFail = null } = {}) {
   const video = $('#player');
   if (!video || !url) return;
-  if (player) {
-    player.destroy();
-    player = null;
-  }
+  video._onFail = onFail;
+  if (player) { player.destroy(); player = null; }
   initPlyr(video, lastResult);
+
+  const target = clampSeek(seekTo);
+  let seeked = false;
+  const applySeek = () => {
+    if (seeked || !target) return;
+    seeked = true;
+    const t = clampSeek(target);
+    if (t > 1) {
+      video.currentTime = t;
+      if (resumeToast) {
+        video.addEventListener('seeked', () => {
+          if (Math.abs(video.currentTime - t) < 3) {
+            toast(`Resumed at ${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`);
+          }
+        }, { once: true });
+      }
+    }
+    if (autoplay) video.play().catch(() => {});
+  };
+  // Always wait for the NEW source's metadata — readyState here still
+  // describes the previous stream and seeking then is what stalled at 0:00.
+  video.addEventListener('loadedmetadata', applySeek, { once: true });
+  video.addEventListener('canplay', applySeek, { once: true });
+
   if (window.Hls && window.Hls.isSupported()) {
     player = new window.Hls({
       enableWorker: true,
@@ -554,15 +651,21 @@ function play(url) {
       manifestLoadingMaxRetry: 4,
       levelLoadingMaxRetry: 4,
     });
+    player.on(window.Hls.Events.ERROR, (_e, data) => {
+      if (!data?.fatal) return;
+      if (data.type === window.Hls.ErrorTypes.MEDIA_ERROR && stallRetries < 1) {
+        stallRetries += 1;
+        try { player.recoverMediaError(); return; } catch { /* fall through */ }
+      }
+      if (video._onFail) { const f = video._onFail; video._onFail = null; f(); }
+      else toast(`stream error: ${data.details}`, 'error');
+    });
     player.loadSource(url);
     player.attachMedia(video);
-    player.on(window.Hls.Events.ERROR, (_e, data) => {
-      if (data?.fatal) toast(`stream error: ${data.details}`, 'error');
-    });
-    video.play().catch(() => {});
+    if (autoplay && !target) video.play().catch(() => {});
   } else {
     video.src = url;
-    video.play().catch(() => {});
+    if (autoplay && !target) video.play().catch(() => {});
   }
 }
 
